@@ -1,0 +1,31 @@
+spring:
+  application:
+    name: contact-management-system
+  datasource:
+    url: "${DB_URL:jdbc:sqlserver://localhost:1433;databaseName=contactsdb;encrypt=true;trustServerCertificate=true}"
+    username: "${DB_USERNAME:sa}"
+    password: "${DB_PASSWORD}"
+  jpa:
+    open-in-view: false
+    hibernate:
+      # "update" creates/updates the tables on startup (fine for development). If you create the schema
+      # yourself with database/schema.sql, start the API with JPA_DDL_AUTO=none.
+      ddl-auto: "${JPA_DDL_AUTO:update}"
+    properties:
+      hibernate:
+        jdbc:
+          time_zone: UTC
+        default_batch_fetch_size: 50
+  servlet:
+    multipart:
+      max-file-size: 2MB
+      max-request-size: 2MB
+
+server:
+  port: 8080
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
