@@ -8,8 +8,7 @@ spring:
   jpa:
     open-in-view: false
     hibernate:
-      # "update" creates/updates the tables on startup (fine for development). If you create the schema
-      # yourself with database/schema.sql, start the API with JPA_DDL_AUTO=none.
+      # In local development Hibernate updates tables for mapped entities at startup.
       ddl-auto: "${JPA_DDL_AUTO:update}"
     properties:
       hibernate:

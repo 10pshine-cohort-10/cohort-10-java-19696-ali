@@ -35,13 +35,20 @@ public class RequestLoggingFilter extends OncePerRequestFilter {
         long start = System.nanoTime();
         try {
             filterChain.doFilter(request, response);
-        } finally {
-            long elapsedMs = (System.nanoTime() - start) / 1_000_000;
             log.info("{} {} -> {} ({} ms)", request.getMethod(), request.getRequestURI(),
-                    response.getStatus(), elapsedMs);
+                    response.getStatus(), elapsedMillis(start));
+        } catch (ServletException | IOException | RuntimeException ex) {
+            log.error("{} {} failed ({} ms)", request.getMethod(), request.getRequestURI(),
+                    elapsedMillis(start), ex);
+            throw ex;
+        } finally {
             MDC.remove(REQUEST_ID);
             MDC.remove(USER_ID);
         }
+    }
+
+    private static long elapsedMillis(long start) {
+        return (System.nanoTime() - start) / 1_000_000;
     }
 
     @Override

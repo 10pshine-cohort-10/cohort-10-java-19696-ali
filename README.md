@@ -43,10 +43,11 @@ Keep every contact, email address and phone number in one place. People register
 Set a strong `DB_PASSWORD` in your terminal before starting Compose and Spring Boot. In PowerShell, use `$env:DB_PASSWORD = [System.Net.NetworkCredential]::new("", (Read-Host "Local SQL Server password" -AsSecureString)).Password`. Run both commands from that terminal, or set the same variable in each terminal.
 
 ```bash
-docker compose up -d
+docker compose up -d sqlserver
+docker compose run --rm db-init
 ```
 
-This starts SQL Server 2022 on port 1433 and creates an empty `contactsdb` database (the short-lived `db-init` container exits when it is done). There are no tables yet: the domain model arrives in stage 2.
+The second command waits for SQL Server and creates the empty `contactsdb` database. Start the backend after it prints `Database contactsdb is ready` and exits successfully. If it exits with an error, check `docker compose logs sqlserver` and rerun the second command. Stage 2 adds the contact tables.
 
 Without Docker: install SQL Server, run `database/init-database.sql` (SSMS / Azure Data Studio) and point the API at it with `DB_URL`, `DB_USERNAME` and `DB_PASSWORD` (see [Configuration](#configuration)). On Apple Silicon the SQL Server image needs Docker Desktop's x86/amd64 emulation (Rosetta).
 
@@ -74,7 +75,7 @@ Backend settings live in `backend/src/main/resources/application.yml`; each one 
 |---|---|---|
 | `DB_URL` | `jdbc:sqlserver://localhost:1433;databaseName=contactsdb;encrypt=true;trustServerCertificate=true` | JDBC URL |
 | `DB_USERNAME` / `DB_PASSWORD` | `sa` / required environment variable | database login (docker-compose reads `DB_PASSWORD` from `.env`) |
-| `JPA_DDL_AUTO` | `update` | `update` lets Hibernate create the tables; use `none` if you run `database/schema.sql` yourself |
+| `JPA_DDL_AUTO` | `update` | Hibernate updates tables for mapped entities on startup |
 | `LOG_DIR` / `APP_LOG_LEVEL` | `logs` / `INFO` | folder of the log files / level of `com.contactmanager` |
 | `SERVER_PORT` | `8080` | HTTP port of the API |
 
@@ -89,7 +90,7 @@ SLF4J API with Logback (`backend/src/main/resources/logback-spring.xml`).
 | `logs/error.log` | ERROR level only |
 | `logs/audit.log` | user activity (`event=...` lines appear from stage 3 on) |
 
-Every line carries `req=<id>` (the same id is returned in the `X-Request-Id` response header) and `user=<id>`.
+Application requests carry a request ID in the logs and in the `X-Request-Id` response header. The filter skips paths starting with `/actuator`, so those responses omit the header. Startup logs use `req=none`, and logs without an authenticated user use `user=anonymous`.
 Passwords and tokens must never be logged.
 Change the folder with `LOG_DIR` and the level with `APP_LOG_LEVEL`.
 
