@@ -1,0 +1,48 @@
+# Local infrastructure for the Contact Management System.
+#
+#   docker compose up -d                       -> SQL Server 2022 + creates the "contactsdb" database
+#
+# The API and the React app are started from their own folders (see README.md).
+name: contact-management-system
+
+services:
+  sqlserver:
+    image: mcr.microsoft.com/mssql/server:2022-latest
+    container_name: cms-sqlserver
+    restart: unless-stopped
+    environment:
+      ACCEPT_EULA: "Y"
+      MSSQL_PID: "Developer"
+      MSSQL_SA_PASSWORD: "${DB_PASSWORD:?Set DB_PASSWORD for local SQL Server}"
+    ports:
+      - "127.0.0.1:1433:1433"
+    volumes:
+      - sqlserver-data:/var/opt/mssql
+
+  # One-shot helper: waits for SQL Server, creates the empty database, then exits.
+  db-init:
+    image: mcr.microsoft.com/mssql-tools
+    container_name: cms-db-init
+    depends_on:
+      - sqlserver
+    restart: "no"
+    environment:
+      DB_PASSWORD: "${DB_PASSWORD:?Set DB_PASSWORD for local SQL Server}"
+    volumes:
+      - ./database/init-database.sql:/init-database.sql:ro
+    entrypoint: ["/bin/bash", "-c"]
+    command:
+      - |
+        for attempt in $$(seq 1 30); do
+          if /opt/mssql-tools/bin/sqlcmd -b -S sqlserver -U sa -P "$$DB_PASSWORD" -i /init-database.sql; then
+            echo "Database contactsdb is ready"
+            exit 0
+          fi
+          echo "Waiting for SQL Server ($$attempt/30)..."
+          sleep 5
+        done
+        echo "SQL Server did not become ready in time"
+        exit 1
+
+volumes:
+  sqlserver-data:
