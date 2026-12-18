@@ -178,4 +178,20 @@ class ContactRepositoryTest {
         assertThat(count("ContactEmail")).isZero();
         assertThat(count("ContactPhone")).isZero();
     }
+
+    @Test
+    void deletingAUserDeletesTheirContactsAndDetails() {
+        contactRepository.saveAndFlush(contactWithDetails());
+
+        Long userId = alice.getId();
+        entityManager.clear();
+        userRepository.deleteById(userId);
+        userRepository.flush();
+        entityManager.clear();
+
+        assertThat(count("User")).isEqualTo(1);
+        assertThat(count("Contact")).isZero();
+        assertThat(count("ContactEmail")).isZero();
+        assertThat(count("ContactPhone")).isZero();
+    }
 }

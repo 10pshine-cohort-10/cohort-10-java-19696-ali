@@ -40,11 +40,24 @@ BEGIN
         CONSTRAINT ck_users_email_or_phone CHECK (email IS NOT NULL OR phone IS NOT NULL)
     );
 
-    -- A plain UNIQUE constraint would allow only ONE row with a NULL email (SQL Server treats NULLs as equal),
-    -- so uniqueness is enforced with filtered indexes that ignore NULLs.
-    CREATE UNIQUE INDEX ux_users_email ON dbo.users (email) WHERE email IS NOT NULL;
-    CREATE UNIQUE INDEX ux_users_phone ON dbo.users (phone) WHERE phone IS NOT NULL;
 END
+GO
+
+-- A plain UNIQUE constraint would allow only ONE row with a NULL email (SQL Server treats NULLs as equal),
+-- so uniqueness is enforced with filtered indexes that ignore NULLs. Keep these checks outside the table
+-- creation block so rerunning the script repairs indexes after a partially completed setup.
+IF NOT EXISTS (
+    SELECT 1 FROM sys.indexes
+    WHERE object_id = OBJECT_ID(N'dbo.users') AND name = N'ux_users_email'
+)
+    CREATE UNIQUE INDEX ux_users_email ON dbo.users (email) WHERE email IS NOT NULL;
+GO
+
+IF NOT EXISTS (
+    SELECT 1 FROM sys.indexes
+    WHERE object_id = OBJECT_ID(N'dbo.users') AND name = N'ux_users_phone'
+)
+    CREATE UNIQUE INDEX ux_users_phone ON dbo.users (phone) WHERE phone IS NOT NULL;
 GO
 
 /* ---------------------------------------------------------------------------

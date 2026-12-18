@@ -120,7 +120,7 @@ Design notes:
 
 - A user registers with an email **or** a phone number, so both columns are nullable. SQL Server treats NULLs as equal in a plain `UNIQUE` constraint (only one row could have no email), so uniqueness uses *filtered* unique indexes (`WHERE email IS NOT NULL`). Hibernate's SQL Server dialect generates the same.
 - Names and titles are `NVARCHAR`, so Urdu, Arabic, Chinese and other scripts are stored correctly.
-- Every contact belongs to one user (`owner_id`) and every query is scoped by it. Deleting a contact deletes its emails and phone numbers.
+- Every contact belongs to one user (`owner_id`) and every query is scoped by it. Deleting a user cascades to their contacts and contact details; deleting a contact cascades to its emails and phone numbers. Both Hibernate-generated and manual schemas enforce these foreign-key cascades.
 - Collections are lazy and batch-fetched (`default_batch_fetch_size`) so listing a page of contacts does not trigger one query per contact; `open-in-view` is off.
 - To own the schema, run `database/schema.sql` and start the API with `JPA_DDL_AUTO=none`.
 
@@ -186,7 +186,7 @@ contact-management-system/
 
 ## Troubleshooting
 
-- **`Login failed for user 'sa'`**: SQL Server enforces a strong password and keeps the one it was first started with. Make sure `DB_PASSWORD` matches; to start over, run `docker compose down -v`.
+- **`Login failed for user 'sa'`**: SQL Server keeps the password it was first started with, so make sure `DB_PASSWORD` matches that original password. `docker compose down` stops the containers without deleting the database volume. Do not use `docker compose down -v` to reset credentials unless you have a verified backup and intentionally accept deleting all data in that volume.
 - **`Cannot open database "contactsdb"`**: run `docker compose up -d` (the `db-init` container creates it) or `database/init-database.sql`.
 - **A port is already in use** (1433, 8080): stop the other process or change the port (`SERVER_PORT` for the API).
 - **Mockito / Byte Buddy errors on very new JDKs**: build with JDK 17 or 21.

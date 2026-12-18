@@ -11,6 +11,8 @@ import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
+import org.hibernate.annotations.OnDelete;
+import org.hibernate.annotations.OnDeleteAction;
 
 /** A labelled phone number of a contact (work, home, personal, ...). */
 @Entity
@@ -23,6 +25,7 @@ public class ContactPhone {
 
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "contact_id", nullable = false)
+    @OnDelete(action = OnDeleteAction.CASCADE)
     private Contact contact;
 
     @Enumerated(EnumType.STRING)

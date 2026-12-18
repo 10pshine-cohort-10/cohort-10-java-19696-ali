@@ -116,7 +116,13 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
         }
 
         String path = pathOf(request);
-        log.warn("Request failed: status={} path={} message={}", statusCode.value(), path, sanitize(message));
+        if (statusCode.is5xxServerError()) {
+            log.error("Request failed: status={} path={} message={}",
+                    statusCode.value(), path, sanitize(message), ex);
+        } else {
+            log.warn("Request failed: status={} path={} message={}",
+                    statusCode.value(), path, sanitize(message));
+        }
         ApiError apiError = new ApiError(Instant.now(), statusCode.value(), reason, message, path, null);
         return ResponseEntity.status(statusCode).headers(headers).body(apiError);
     }
