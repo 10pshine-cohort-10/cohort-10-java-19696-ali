@@ -6,8 +6,8 @@
    (spring.jpa.hibernate.ddl-auto=update) Hibernate creates the same tables when the API starts.
 
    Use it when you prefer to own the schema (DBAs, production):
-     1. Run this script, e.g.   sqlcmd -S localhost -U sa -P <password> -I -i database/schema.sql
-        (-I enables QUOTED_IDENTIFIER, which the filtered indexes below require)
+     1. Run this script, e.g.   sqlcmd -S localhost -U sa -I -b -i database/schema.sql
+        (-I enables QUOTED_IDENTIFIER, -b exits on SQL errors, and omitting -P prompts for the password)
      2. Start the API with     JPA_DDL_AUTO=none
    ============================================================================ */
 

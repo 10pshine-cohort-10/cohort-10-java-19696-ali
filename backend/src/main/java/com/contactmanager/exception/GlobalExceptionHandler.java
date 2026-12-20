@@ -67,7 +67,8 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
         // Log only the exception type: the database message can contain the conflicting (personal) data.
         log.warn("Data integrity violation on {}: {}", request.getRequestURI(),
                 ex.getMostSpecificCause().getClass().getSimpleName());
-        return build(HttpStatus.CONFLICT, "The request conflicts with existing data", request.getRequestURI(), null);
+        return build(HttpStatus.CONFLICT, "The request conflicts with existing data", request.getRequestURI(),
+                null, false);
     }
 
     @ExceptionHandler(Exception.class)

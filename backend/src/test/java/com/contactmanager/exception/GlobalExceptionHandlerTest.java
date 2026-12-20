@@ -62,10 +62,25 @@ class GlobalExceptionHandlerTest {
 
     @Test
     void dataIntegrityViolationsBecomeConflictsWithoutLeakingData() throws Exception {
-        mockMvc.perform(get("/conflict"))
-                .andExpect(status().isConflict())
-                .andExpect(jsonPath("$.message").value("The request conflicts with existing data"))
-                .andExpect(content().string(not(containsString("ali@example.com"))));
+        Logger logger = (Logger) LoggerFactory.getLogger(GlobalExceptionHandler.class);
+        ListAppender<ILoggingEvent> appender = new ListAppender<>();
+        appender.start();
+        logger.addAppender(appender);
+
+        try {
+            mockMvc.perform(get("/conflict"))
+                    .andExpect(status().isConflict())
+                    .andExpect(jsonPath("$.message").value("The request conflicts with existing data"))
+                    .andExpect(content().string(not(containsString("ali@example.com"))));
+
+            Assertions.assertEquals(1, appender.list.size());
+            Assertions.assertEquals(Level.WARN, appender.list.get(0).getLevel());
+            Assertions.assertTrue(appender.list.get(0).getFormattedMessage()
+                    .contains("Data integrity violation on /conflict"));
+        } finally {
+            logger.detachAppender(appender);
+            appender.stop();
+        }
     }
 
     @Test
