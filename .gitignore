@@ -1,0 +1,29 @@
+# --- Java / Maven ---
+backend/target/
+backend/logs/
+*.log
+*.class
+hs_err_pid*
+
+# --- Node / Vite ---
+frontend/node_modules/
+frontend/dist/
+frontend/coverage/
+frontend/.vite/
+npm-debug.log*
+
+# --- secrets & local config ---
+.env
+.env.local
+*.pem
+
+# --- SonarQube scanner ---
+.scannerwork/
+.sonar/
+
+# --- IDEs / OS ---
+.idea/
+.vscode/
+*.iml
+.DS_Store
+Thumbs.db
