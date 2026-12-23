@@ -94,6 +94,36 @@ class AuthControllerTest {
     }
 
     @Test
+    void registerRejectsPhoneWithoutDigitsAndOverlongNormalizedNumbers() throws Exception {
+        RegisterRequest noDigits = new RegisterRequest("Ali", "Khan", null, "+-------", "Passw0rd!");
+        mockMvc.perform(post("/api/auth/register")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(noDigits)))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.fieldErrors.phoneValid").exists());
+
+        RegisterRequest overlong = new RegisterRequest("Ali", "Khan", null,
+                "+123456789012345678901", "Passw0rd!");
+        mockMvc.perform(post("/api/auth/register")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(overlong)))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.fieldErrors.phoneValid").exists());
+    }
+
+    @Test
+    void registerRejectsPasswordsOver72Utf8Bytes() throws Exception {
+        RegisterRequest invalid = new RegisterRequest("Ali", "Khan", "ali@example.com", null,
+                "\u00e9".repeat(71) + "A1");
+
+        mockMvc.perform(post("/api/auth/register")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(invalid)))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.fieldErrors.passwordByteLengthValid").exists());
+    }
+
+    @Test
     void registerMapsBusinessErrors() throws Exception {
         when(authService.register(any(RegisterRequest.class)))
                 .thenThrow(new DuplicateResourceException("An account with this email address already exists"));

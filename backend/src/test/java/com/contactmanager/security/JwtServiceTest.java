@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import io.jsonwebtoken.JwtException;
+import com.contactmanager.entity.User;
 import java.nio.charset.StandardCharsets;
 import java.util.Base64;
 import org.junit.jupiter.api.Test;
@@ -16,9 +17,19 @@ class JwtServiceTest {
 
     @Test
     void generatedTokenCarriesTheUserId() {
-        String token = service.generateToken(42L);
+        User user = new User("Ali", "Khan", "ali@example.com", null, "hash");
+        java.lang.reflect.Field idField;
+        try {
+            idField = User.class.getDeclaredField("id");
+            idField.setAccessible(true);
+            idField.set(user, 42L);
+        } catch (ReflectiveOperationException ex) {
+            throw new AssertionError(ex);
+        }
+        String token = service.generateToken(user);
 
         assertThat(service.extractUserId(token)).isEqualTo(42L);
+        assertThat(service.extractSecurityKey(token)).isEqualTo(user.getSecurityKey());
     }
 
     @Test
@@ -62,5 +73,13 @@ class JwtServiceTest {
         assertThatThrownBy(() -> new JwtService("short", 5))
                 .isInstanceOf(IllegalStateException.class)
                 .hasMessageContaining("at least 32");
+    }
+
+    @Test
+    void repositoryDevelopmentSecretIsRefused() {
+        assertThatThrownBy(() -> new JwtService(
+                "change-this-development-secret-to-a-long-random-value-0123456789", 5))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("repository development key");
     }
 }

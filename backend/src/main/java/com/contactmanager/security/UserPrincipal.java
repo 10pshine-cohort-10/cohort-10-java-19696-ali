@@ -15,20 +15,26 @@ public class UserPrincipal implements UserDetails {
     private final Long id;
     private final String username;
     private final String passwordHash;
+    private final String securityKey;
 
-    public UserPrincipal(Long id, String username, String passwordHash) {
+    public UserPrincipal(Long id, String username, String passwordHash, String securityKey) {
         this.id = id;
         this.username = username;
         this.passwordHash = passwordHash;
+        this.securityKey = securityKey;
     }
 
     public static UserPrincipal from(User user) {
         String username = user.getEmail() != null ? user.getEmail() : user.getPhone();
-        return new UserPrincipal(user.getId(), username, user.getPasswordHash());
+        return new UserPrincipal(user.getId(), username, user.getPasswordHash(), user.getSecurityKey());
     }
 
     public Long getId() {
         return id;
+    }
+
+    public String getSecurityKey() {
+        return securityKey;
     }
 
     @Override

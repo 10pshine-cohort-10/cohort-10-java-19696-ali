@@ -6,6 +6,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.when;
 
 import com.contactmanager.dto.AuthResponse;
@@ -44,7 +45,7 @@ class AuthServiceTest {
         when(userRepository.existsByEmail("ali@example.com")).thenReturn(false);
         when(passwordEncoder.encode("Passw0rd!")).thenReturn("hashed");
         when(userRepository.save(any(User.class))).thenAnswer(invocation -> invocation.getArgument(0));
-        when(jwtService.generateToken(any())).thenReturn("jwt-token");
+        when(jwtService.generateToken(any(User.class))).thenReturn("jwt-token");
         when(jwtService.getExpirationSeconds()).thenReturn(7200L);
 
         AuthResponse response = authService.register(request);
@@ -68,7 +69,7 @@ class AuthServiceTest {
         when(userRepository.existsByPhone("03001234567")).thenReturn(false);
         when(passwordEncoder.encode("Passw0rd!")).thenReturn("hashed");
         when(userRepository.save(any(User.class))).thenAnswer(invocation -> invocation.getArgument(0));
-        when(jwtService.generateToken(any())).thenReturn("jwt-token");
+        when(jwtService.generateToken(any(User.class))).thenReturn("jwt-token");
 
         authService.register(request);
 
@@ -114,7 +115,7 @@ class AuthServiceTest {
         User user = new User("Ali", "Khan", "ali@example.com", null, "hashed");
         when(userRepository.findByEmail("ali@example.com")).thenReturn(Optional.of(user));
         when(passwordEncoder.matches("Passw0rd!", "hashed")).thenReturn(true);
-        when(jwtService.generateToken(any())).thenReturn("jwt-token");
+        when(jwtService.generateToken(any(User.class))).thenReturn("jwt-token");
 
         AuthResponse response = authService.login(new LoginRequest("  ALI@example.com ", "Passw0rd!"));
 
@@ -127,7 +128,7 @@ class AuthServiceTest {
         User user = new User("Sara", "Ahmed", null, "+923001234567", "hashed");
         when(userRepository.findByPhone("+923001234567")).thenReturn(Optional.of(user));
         when(passwordEncoder.matches("Passw0rd!", "hashed")).thenReturn(true);
-        when(jwtService.generateToken(any())).thenReturn("jwt-token");
+        when(jwtService.generateToken(any(User.class))).thenReturn("jwt-token");
 
         AuthResponse response = authService.login(new LoginRequest("+92 300 123-4567", "Passw0rd!"));
 
@@ -148,10 +149,12 @@ class AuthServiceTest {
     @Test
     void loginForUnknownAccountGivesTheSameError() {
         when(userRepository.findByEmail("ghost@example.com")).thenReturn(Optional.empty());
+        when(passwordEncoder.matches(eq("whatever1"), any())).thenReturn(false);
 
         assertThatThrownBy(() -> authService.login(new LoginRequest("ghost@example.com", "whatever1")))
                 .isInstanceOf(InvalidCredentialsException.class)
                 .hasMessage(new InvalidCredentialsException().getMessage());
-        verifyNoInteractions(passwordEncoder, jwtService);
+        verify(passwordEncoder).matches(eq("whatever1"), any());
+        verifyNoInteractions(jwtService);
     }
 }

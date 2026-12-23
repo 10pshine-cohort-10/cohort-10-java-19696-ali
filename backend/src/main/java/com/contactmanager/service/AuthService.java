@@ -16,6 +16,8 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.transaction.annotation.Transactional;
 
 /** Self-registration and login. Registering also signs the user in, so the UI can go straight into the application. */
@@ -24,6 +26,8 @@ public class AuthService {
 
     private static final Logger audit = LoggerFactory.getLogger("AUDIT");
     private static final String TOKEN_TYPE = "Bearer";
+    private static final String DUMMY_BCRYPT_HASH =
+            "$2a$10$N9qo8uLOickgx2ZMRZoMyeIjZAgcfl7p92ldGxad68LJZdL17lhWy";
 
     private final UserRepository userRepository;
     private final PasswordEncoder passwordEncoder;
@@ -53,19 +57,24 @@ public class AuthService {
         User user = new User(request.firstName().trim(), request.lastName().trim(), email, phone,
                 passwordEncoder.encode(request.password()));
         User saved = userRepository.save(user);
-        audit.info("event=USER_REGISTERED userId={}", saved.getId());
+        runAfterCommit(() -> audit.info("event=USER_REGISTERED userId={}", saved.getId()));
         return toAuthResponse(saved);
     }
 
     @Transactional(readOnly = true)
     public AuthResponse login(LoginRequest request) {
         String identifier = request.identifier().trim();
-        User user = findByIdentifier(identifier)
-                .filter(candidate -> passwordEncoder.matches(request.password(), candidate.getPasswordHash()))
-                .orElseThrow(() -> {
-                    audit.warn("event=LOGIN_FAILED identifier={}", Identifiers.mask(identifier));
-                    return new InvalidCredentialsException();
-                });
+        Optional<User> candidate = findByIdentifier(identifier);
+        User user = candidate
+                .filter(found -> passwordEncoder.matches(request.password(), found.getPasswordHash()))
+                .orElse(null);
+        if (user == null) {
+            if (candidate.isEmpty()) {
+                passwordEncoder.matches(request.password(), DUMMY_BCRYPT_HASH);
+            }
+            audit.warn("event=LOGIN_FAILED identifier={}", Identifiers.mask(identifier));
+            throw new InvalidCredentialsException();
+        }
         audit.info("event=LOGIN_SUCCEEDED userId={}", user.getId());
         return toAuthResponse(user);
     }
@@ -80,7 +89,20 @@ public class AuthService {
     }
 
     private AuthResponse toAuthResponse(User user) {
-        return new AuthResponse(jwtService.generateToken(user.getId()), TOKEN_TYPE,
+        return new AuthResponse(jwtService.generateToken(user), TOKEN_TYPE,
                 jwtService.getExpirationSeconds(), UserResponse.from(user));
+    }
+
+    private void runAfterCommit(Runnable action) {
+        if (TransactionSynchronizationManager.isSynchronizationActive()) {
+            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                @Override
+                public void afterCommit() {
+                    action.run();
+                }
+            });
+        } else {
+            action.run();
+        }
     }
 }

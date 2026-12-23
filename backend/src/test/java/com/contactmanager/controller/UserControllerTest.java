@@ -51,7 +51,7 @@ class UserControllerTest {
                 .setControllerAdvice(new GlobalExceptionHandler())
                 .setCustomArgumentResolvers(new AuthenticationPrincipalArgumentResolver())
                 .build();
-        UserPrincipal principal = new UserPrincipal(USER_ID, "ali@example.com", "hash");
+        UserPrincipal principal = new UserPrincipal(USER_ID, "ali@example.com", "hash", "security-key");
         SecurityContextHolder.getContext().setAuthentication(
                 new UsernamePasswordAuthenticationToken(principal, null, principal.getAuthorities()));
     }

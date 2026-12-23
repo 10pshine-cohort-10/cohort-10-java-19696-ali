@@ -40,17 +40,32 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response,
                                     FilterChain filterChain) throws ServletException, IOException {
         String header = request.getHeader(HttpHeaders.AUTHORIZATION);
-        if (header != null && header.startsWith(BEARER_PREFIX)
+        if (header != null && hasBearerScheme(header)
                 && SecurityContextHolder.getContext().getAuthentication() == null) {
             authenticate(header.substring(BEARER_PREFIX.length()).trim(), request);
         }
-        filterChain.doFilter(request, response);
+        try {
+            filterChain.doFilter(request, response);
+        } finally {
+            MDC.remove("userId");
+        }
+    }
+
+    private boolean hasBearerScheme(String header) {
+        return header.length() >= BEARER_PREFIX.length()
+                && header.regionMatches(true, 0, BEARER_PREFIX, 0, BEARER_PREFIX.length())
+                && Character.isWhitespace(header.charAt(BEARER_PREFIX.length() - 1));
     }
 
     private void authenticate(String token, HttpServletRequest request) {
         try {
             Long userId = jwtService.extractUserId(token);
+            String securityKey = jwtService.extractSecurityKey(token);
             UserPrincipal principal = userDetailsService.loadUserById(userId);
+            if (securityKey == null || !securityKey.equals(principal.getSecurityKey())) {
+                log.debug("Ignoring bearer token with an invalid account binding");
+                return;
+            }
             UsernamePasswordAuthenticationToken authentication =
                     new UsernamePasswordAuthenticationToken(principal, null, principal.getAuthorities());
             authentication.setDetails(new WebAuthenticationDetailsSource().buildDetails(request));

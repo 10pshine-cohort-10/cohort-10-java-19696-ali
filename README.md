@@ -83,7 +83,7 @@ Backend settings live in `backend/src/main/resources/application.yml`; each one 
 | `JPA_DDL_AUTO` | `update` | `update` lets Hibernate create the tables; use `none` if you run `database/schema.sql` yourself |
 | `LOG_DIR` / `APP_LOG_LEVEL` | `logs` / `INFO` | folder of the log files / level of `com.contactmanager` |
 | `SERVER_PORT` | `8080` | HTTP port of the API |
-| `JWT_SECRET` | development value | HMAC secret for signing tokens, **at least 32 characters; always set your own** |
+| `JWT_SECRET` | required; no default | unique HMAC secret for signing tokens, **at least 32 characters** |
 | `CORS_ALLOWED_ORIGINS` | `http://localhost:5173,http://localhost:3000` | browser origins allowed to call the API |
 
 ## API
