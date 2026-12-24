@@ -96,7 +96,7 @@ class AuthServiceTest {
 
         assertThatThrownBy(() -> authService.register(request))
                 .isInstanceOf(DuplicateResourceException.class)
-                .hasMessageContaining("email");
+                .hasMessageContaining("already registered");
         verify(userRepository, never()).save(any(User.class));
     }
 
@@ -107,7 +107,7 @@ class AuthServiceTest {
 
         assertThatThrownBy(() -> authService.register(request))
                 .isInstanceOf(DuplicateResourceException.class)
-                .hasMessageContaining("phone");
+                .hasMessageContaining("already registered");
     }
 
     @Test

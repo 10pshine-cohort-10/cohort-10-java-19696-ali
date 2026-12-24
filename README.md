@@ -43,6 +43,20 @@ Keep every contact, email address and phone number in one place. People register
 
 Set a strong `DB_PASSWORD` in your terminal before starting Compose and Spring Boot. In PowerShell, use `$env:DB_PASSWORD = [System.Net.NetworkCredential]::new("", (Read-Host "Local SQL Server password" -AsSecureString)).Password`. Run both commands from that terminal, or set the same variable in each terminal.
 
+Set a unique JWT signing secret of at least 32 characters in the same terminal:
+
+```bash
+# Bash / Git Bash
+export JWT_SECRET="$(openssl rand -base64 48)"
+export DB_PASSWORD="YourStrong!Passw0rd"
+```
+
+```powershell
+# PowerShell
+$env:JWT_SECRET = [Convert]::ToBase64String([Security.Cryptography.RandomNumberGenerator]::GetBytes(48))
+$env:DB_PASSWORD = [System.Net.NetworkCredential]::new("", (Read-Host "Local SQL Server password" -AsSecureString)).Password
+```
+
 ```bash
 docker compose up -d sqlserver
 docker compose run --rm db-init

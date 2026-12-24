@@ -126,14 +126,14 @@ class AuthControllerTest {
     @Test
     void registerMapsBusinessErrors() throws Exception {
         when(authService.register(any(RegisterRequest.class)))
-                .thenThrow(new DuplicateResourceException("An account with this email address already exists"));
+                .thenThrow(new DuplicateResourceException("An account is already registered with these details"));
         RegisterRequest request = new RegisterRequest("Ali", "Khan", "ali@example.com", null, "Passw0rd!");
 
         mockMvc.perform(post("/api/auth/register")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(request)))
                 .andExpect(status().isConflict())
-                .andExpect(jsonPath("$.message").value("An account with this email address already exists"))
+                .andExpect(jsonPath("$.message").value("An account is already registered with these details"))
                 .andExpect(jsonPath("$.path").value("/api/auth/register"));
     }
 

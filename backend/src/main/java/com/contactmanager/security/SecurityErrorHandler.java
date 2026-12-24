@@ -9,6 +9,7 @@ import java.time.Instant;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.core.AuthenticationException;
@@ -44,6 +45,9 @@ public class SecurityErrorHandler implements AuthenticationEntryPoint, AccessDen
                        String message) throws IOException {
         log.warn("Rejected request: status={} method={} path={}", status.value(), request.getMethod(),
                 request.getRequestURI());
+        if (status == HttpStatus.UNAUTHORIZED) {
+            response.setHeader(HttpHeaders.WWW_AUTHENTICATE, "Bearer");
+        }
         ApiError body = new ApiError(Instant.now(), status.value(), status.getReasonPhrase(), message,
                 request.getRequestURI(), null);
         response.setStatus(status.value());

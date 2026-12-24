@@ -48,11 +48,15 @@ GO
 IF COL_LENGTH(N'dbo.users', N'security_key') IS NULL
 BEGIN
     ALTER TABLE dbo.users ADD security_key CHAR(36) NULL;
-    UPDATE dbo.users
-       SET security_key = CONVERT(CHAR(36), NEWID())
-     WHERE security_key IS NULL;
-    ALTER TABLE dbo.users ALTER COLUMN security_key CHAR(36) NOT NULL;
 END
+GO
+
+UPDATE dbo.users
+   SET security_key = CONVERT(CHAR(36), NEWID())
+ WHERE security_key IS NULL;
+GO
+
+ALTER TABLE dbo.users ALTER COLUMN security_key CHAR(36) NOT NULL;
 GO
 
 IF NOT EXISTS (

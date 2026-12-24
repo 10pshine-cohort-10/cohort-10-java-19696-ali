@@ -48,10 +48,10 @@ public class AuthService {
             throw new BadRequestException("Provide an email address or a phone number to register");
         }
         if (email != null && userRepository.existsByEmail(email)) {
-            throw new DuplicateResourceException("An account with this email address already exists");
+            throw new DuplicateResourceException("An account is already registered with these details");
         }
         if (phone != null && userRepository.existsByPhone(phone)) {
-            throw new DuplicateResourceException("An account with this phone number already exists");
+            throw new DuplicateResourceException("An account is already registered with these details");
         }
 
         User user = new User(request.firstName().trim(), request.lastName().trim(), email, phone,
