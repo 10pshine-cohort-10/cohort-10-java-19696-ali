@@ -1,4 +1,6 @@
 spring:
+  flyway:
+    enabled: false
   datasource:
     url: jdbc:h2:mem:contactsdb-test;DB_CLOSE_DELAY=-1
     username: sa
@@ -6,3 +8,8 @@ spring:
   jpa:
     hibernate:
       ddl-auto: create-drop
+
+app:
+  jwt:
+    secret: test-secret-test-secret-test-secret-test-secret-1234
+    expiration-minutes: 5

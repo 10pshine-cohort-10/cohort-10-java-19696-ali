@@ -1,6 +1,13 @@
 spring:
   application:
     name: contact-management-system
+  flyway:
+    enabled: true
+    locations: classpath:db/migration
+    # Adopt a database that already has tables but no Flyway history (created by an earlier stage or by
+    # database/schema.sql). Baseline at 0, not the default 1, so that V1 still runs there.
+    baseline-on-migrate: true
+    baseline-version: 0
   datasource:
     url: "${DB_URL:jdbc:sqlserver://localhost:1433;databaseName=contactsdb;encrypt=true;trustServerCertificate=true}"
     username: "${DB_USERNAME:sa}"
@@ -8,7 +15,8 @@ spring:
   jpa:
     open-in-view: false
     hibernate:
-      # In local development Hibernate updates tables for mapped entities at startup.
+      # "update" creates/updates the tables on startup (fine for development). If you create the schema
+      # yourself with database/schema.sql, start the API with JPA_DDL_AUTO=none.
       ddl-auto: "${JPA_DDL_AUTO:update}"
     properties:
       hibernate:
@@ -28,3 +36,11 @@ management:
     web:
       exposure:
         include: health,info
+
+app:
+  jwt:
+    # Required. Set JWT_SECRET to a unique, long random value before starting the API.
+    secret: "${JWT_SECRET}"
+    expiration-minutes: 120
+  cors:
+    allowed-origins: "${CORS_ALLOWED_ORIGINS:http://localhost:5173,http://localhost:3000}"

@@ -18,6 +18,8 @@ import org.springframework.http.HttpStatusCode;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.core.AuthenticationException;
 import org.springframework.web.ErrorResponse;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
@@ -49,6 +51,23 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
     @ExceptionHandler(BadRequestException.class)
     public ResponseEntity<ApiError> handleBadRequest(BadRequestException ex, HttpServletRequest request) {
         return build(HttpStatus.BAD_REQUEST, ex.getMessage(), request.getRequestURI(), null);
+    }
+
+    @ExceptionHandler(InvalidCredentialsException.class)
+    public ResponseEntity<ApiError> handleInvalidCredentials(InvalidCredentialsException ex,
+                                                             HttpServletRequest request) {
+        return unauthorized(ex.getMessage(), request);
+    }
+
+    @ExceptionHandler(AuthenticationException.class)
+    public ResponseEntity<ApiError> handleAuthentication(AuthenticationException ex, HttpServletRequest request) {
+        return unauthorized("Authentication is required to access this resource", request);
+    }
+
+    @ExceptionHandler(AccessDeniedException.class)
+    public ResponseEntity<ApiError> handleAccessDenied(AccessDeniedException ex, HttpServletRequest request) {
+        return build(HttpStatus.FORBIDDEN, "You do not have permission to access this resource",
+                request.getRequestURI(), null);
     }
 
     @ExceptionHandler(ConstraintViolationException.class)
@@ -126,6 +145,14 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
         }
         ApiError apiError = new ApiError(Instant.now(), statusCode.value(), reason, message, path, null);
         return ResponseEntity.status(statusCode).headers(headers).body(apiError);
+    }
+
+    /** RFC 9110 requires a challenge on every 401; SecurityErrorHandler sends the same one. */
+    private ResponseEntity<ApiError> unauthorized(String message, HttpServletRequest request) {
+        ResponseEntity<ApiError> response = build(HttpStatus.UNAUTHORIZED, message, request.getRequestURI(), null);
+        return ResponseEntity.status(response.getStatusCode())
+                .header(HttpHeaders.WWW_AUTHENTICATE, "Bearer")
+                .body(response.getBody());
     }
 
     private ResponseEntity<ApiError> build(HttpStatus status, String message, String path,
