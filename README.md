@@ -52,8 +52,11 @@ export DB_PASSWORD="YourStrong!Passw0rd"
 ```
 
 ```powershell
-# PowerShell
-$env:JWT_SECRET = [Convert]::ToBase64String([Security.Cryptography.RandomNumberGenerator]::GetBytes(48))
+# PowerShell (Windows PowerShell 5.1 and PowerShell 7)
+$bytes = New-Object byte[] 48
+$rng = [Security.Cryptography.RandomNumberGenerator]::Create()
+$rng.GetBytes($bytes); $rng.Dispose()
+$env:JWT_SECRET = [Convert]::ToBase64String($bytes)
 $env:DB_PASSWORD = [System.Net.NetworkCredential]::new("", (Read-Host "Local SQL Server password" -AsSecureString)).Password
 ```
 
@@ -65,6 +68,8 @@ docker compose run --rm db-init
 The second command waits for SQL Server and creates the empty `contactsdb` database. Start the backend after it prints `Database contactsdb is ready` and exits successfully. If it exits with an error, check `docker compose logs sqlserver` and rerun the second command. Hibernate creates the mapped tables when the backend starts.
 
 Without Docker: install SQL Server, run `database/init-database.sql` (SSMS / Azure Data Studio) and point the API at it with `DB_URL`, `DB_USERNAME` and `DB_PASSWORD` (see [Configuration](#configuration)). On Apple Silicon the SQL Server image needs Docker Desktop's x86/amd64 emulation (Rosetta).
+
+**Upgrading an existing database** (created by an earlier stage or by `database/schema.sql`): back it up, check that `DB_URL` points at it, then start the backend as usual. Flyway finds tables without a migration history, records a baseline at version `0` and applies every migration from `V1` on: existing accounts get a security key, and stored phone numbers are rewritten without spaces, dashes and brackets. Accounts whose numbers would become identical are left unchanged and have to be corrected by hand. An empty database needs no baseline.
 
 ### 2. Backend
 
@@ -157,6 +162,7 @@ Design notes:
 - Names and titles are `NVARCHAR`, so Urdu, Arabic, Chinese and other scripts are stored correctly.
 - Every contact belongs to one user (`owner_id`) and every query is scoped by it. Deleting a user cascades to their contacts and contact details; deleting a contact cascades to its emails and phone numbers. Both Hibernate-generated and manual schemas enforce these foreign-key cascades.
 - Collections are lazy and batch-fetched (`default_batch_fetch_size`) so listing a page of contacts does not trigger one query per contact; `open-in-view` is off.
+- Flyway runs the scripts in `backend/src/main/resources/db/migration` before Hibernate starts. They upgrade existing tables and do nothing on an empty database.
 - To own the schema, run `database/schema.sql` and start the API with `JPA_DDL_AUTO=none`.
 
 ## Logging

@@ -9,6 +9,9 @@ import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.when;
 
+import ch.qos.logback.classic.Logger;
+import ch.qos.logback.classic.spi.ILoggingEvent;
+import ch.qos.logback.core.read.ListAppender;
 import com.contactmanager.dto.AuthResponse;
 import com.contactmanager.dto.LoginRequest;
 import com.contactmanager.dto.RegisterRequest;
@@ -25,7 +28,10 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.slf4j.LoggerFactory;
 import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 @ExtendWith(MockitoExtension.class)
 class AuthServiceTest {
@@ -121,6 +127,30 @@ class AuthServiceTest {
 
         assertThat(response.token()).isEqualTo("jwt-token");
         assertThat(response.user().firstName()).isEqualTo("Ali");
+    }
+
+    @Test
+    void loginSuccessIsAuditedOnlyAfterCommit() {
+        User user = new User("Ali", "Khan", "ali@example.com", null, "hashed");
+        when(userRepository.findByEmail("ali@example.com")).thenReturn(Optional.of(user));
+        when(passwordEncoder.matches("Passw0rd!", "hashed")).thenReturn(true);
+        when(jwtService.generateToken(any(User.class))).thenReturn("jwt-token");
+        Logger audit = (Logger) LoggerFactory.getLogger("AUDIT");
+        ListAppender<ILoggingEvent> events = new ListAppender<>();
+        events.start();
+        audit.addAppender(events);
+        TransactionSynchronizationManager.initSynchronization();
+        try {
+            authService.login(new LoginRequest("ali@example.com", "Passw0rd!"));
+            assertThat(events.list).isEmpty();
+
+            TransactionSynchronizationManager.getSynchronizations().forEach(TransactionSynchronization::afterCommit);
+            assertThat(events.list).extracting(ILoggingEvent::getMessage)
+                    .containsExactly("event=LOGIN_SUCCEEDED userId={}");
+        } finally {
+            TransactionSynchronizationManager.clearSynchronization();
+            audit.detachAppender(events);
+        }
     }
 
     @Test

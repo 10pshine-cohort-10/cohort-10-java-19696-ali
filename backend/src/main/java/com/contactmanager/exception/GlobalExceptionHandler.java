@@ -56,13 +56,12 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
     @ExceptionHandler(InvalidCredentialsException.class)
     public ResponseEntity<ApiError> handleInvalidCredentials(InvalidCredentialsException ex,
                                                              HttpServletRequest request) {
-        return build(HttpStatus.UNAUTHORIZED, ex.getMessage(), request.getRequestURI(), null);
+        return unauthorized(ex.getMessage(), request);
     }
 
     @ExceptionHandler(AuthenticationException.class)
     public ResponseEntity<ApiError> handleAuthentication(AuthenticationException ex, HttpServletRequest request) {
-        return build(HttpStatus.UNAUTHORIZED, "Authentication is required to access this resource",
-                request.getRequestURI(), null);
+        return unauthorized("Authentication is required to access this resource", request);
     }
 
     @ExceptionHandler(AccessDeniedException.class)
@@ -146,6 +145,14 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
         }
         ApiError apiError = new ApiError(Instant.now(), statusCode.value(), reason, message, path, null);
         return ResponseEntity.status(statusCode).headers(headers).body(apiError);
+    }
+
+    /** RFC 9110 requires a challenge on every 401; SecurityErrorHandler sends the same one. */
+    private ResponseEntity<ApiError> unauthorized(String message, HttpServletRequest request) {
+        ResponseEntity<ApiError> response = build(HttpStatus.UNAUTHORIZED, message, request.getRequestURI(), null);
+        return ResponseEntity.status(response.getStatusCode())
+                .header(HttpHeaders.WWW_AUTHENTICATE, "Bearer")
+                .body(response.getBody());
     }
 
     private ResponseEntity<ApiError> build(HttpStatus status, String message, String path,

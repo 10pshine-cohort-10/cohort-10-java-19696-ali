@@ -75,7 +75,7 @@ public class AuthService {
             audit.warn("event=LOGIN_FAILED identifier={}", Identifiers.mask(identifier));
             throw new InvalidCredentialsException();
         }
-        audit.info("event=LOGIN_SUCCEEDED userId={}", user.getId());
+        runAfterCommit(() -> audit.info("event=LOGIN_SUCCEEDED userId={}", user.getId()));
         return toAuthResponse(user);
     }
 

@@ -56,7 +56,9 @@ UPDATE dbo.users
  WHERE security_key IS NULL;
 GO
 
-ALTER TABLE dbo.users ALTER COLUMN security_key CHAR(36) NOT NULL;
+-- Only when still nullable: SQL Server refuses to alter a column that an index already depends on.
+IF COLUMNPROPERTY(OBJECT_ID(N'dbo.users', N'U'), N'security_key', 'AllowsNull') = 1
+    ALTER TABLE dbo.users ALTER COLUMN security_key CHAR(36) NOT NULL;
 GO
 
 IF NOT EXISTS (
