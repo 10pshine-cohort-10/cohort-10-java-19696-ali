@@ -28,7 +28,7 @@ public class ContactService {
 
     static final int MAX_PAGE_SIZE = 100;
     private static final Logger log = LoggerFactory.getLogger(ContactService.class);
-    private static final Logger audit = LoggerFactory.getLogger("AUDIT");
+    private static final Logger audit = LoggerFactory.getLogger("CONTACT_AUDIT");
     private static final Set<String> SORTABLE_FIELDS = Set.of("firstName", "lastName", "title", "createdAt");
 
     private final ContactRepository contactRepository;

@@ -1,6 +1,7 @@
 package com.contactmanager.integration;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.hamcrest.Matchers.hasSize;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -9,18 +10,32 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.contactmanager.entity.Contact;
+import com.contactmanager.entity.ContactEmail;
+import com.contactmanager.entity.EmailLabel;
+import com.contactmanager.repository.ContactRepository;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.Callable;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 
 /** Contact management through the real security chain, controllers, services and JPA. */
 class ContactFlowTest extends AbstractContactIntegrationTest {
+
+    @Autowired
+    private ContactRepository contactRepository;
+    @Autowired
+    private PlatformTransactionManager transactionManager;
 
     @Test
     void contactEndpointsRequireAuthentication() throws Exception {
@@ -132,6 +147,41 @@ class ContactFlowTest extends AbstractContactIntegrationTest {
         mockMvc.perform(get("/api/contacts/" + id).header(HttpHeaders.AUTHORIZATION, bearer(token)))
                 .andExpect(jsonPath("$.emails", hasSize(1)))
                 .andExpect(jsonPath("$.phones", hasSize(0)));
+    }
+
+    /** Without the lock the second update would read the old emails, then fail when it tries to delete them. */
+    @Test
+    void anUpdateWaitsUntilAnotherTransactionReleasesTheContact() throws Exception {
+        String token = register(uniqueEmail());
+        long id = createContact(token, "Ann", "Lee", "ann@acme.com");
+        String body = "{\"firstName\":\"Second\",\"lastName\":\"Lee\","
+                + "\"emails\":[{\"label\":\"WORK\",\"address\":\"second@acme.com\"}]}";
+        ExecutorService pool = Executors.newSingleThreadExecutor();
+        try {
+            Future<Integer> second = new TransactionTemplate(transactionManager).execute(status -> {
+                Long ownerId = contactRepository.findById(id).orElseThrow().getOwner().getId();
+                Contact contact = contactRepository.findByIdAndOwnerIdForUpdate(id, ownerId).orElseThrow();
+                contact.clearEmails();
+                contact.addEmail(new ContactEmail(EmailLabel.WORK, "first@acme.com"));
+                contactRepository.saveAndFlush(contact);
+
+                Future<Integer> update = pool.submit(() -> mockMvc.perform(put("/api/contacts/" + id)
+                                .header(HttpHeaders.AUTHORIZATION, bearer(token))
+                                .contentType(MediaType.APPLICATION_JSON).content(body))
+                        .andReturn().getResponse().getStatus());
+                assertThatThrownBy(() -> update.get(500, TimeUnit.MILLISECONDS)).isInstanceOf(TimeoutException.class);
+                return update;
+            });
+
+            assertThat(second.get(10, TimeUnit.SECONDS)).isEqualTo(200);
+        } finally {
+            pool.shutdownNow();
+        }
+
+        mockMvc.perform(get("/api/contacts/" + id).header(HttpHeaders.AUTHORIZATION, bearer(token)))
+                .andExpect(jsonPath("$.firstName").value("Second"))
+                .andExpect(jsonPath("$.emails", hasSize(1)))
+                .andExpect(jsonPath("$.emails[0].address").value("second@acme.com"));
     }
 
     @Test

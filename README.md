@@ -214,7 +214,8 @@ SLF4J API with Logback (`backend/src/main/resources/logback-spring.xml`).
 | console | everything at INFO and above |
 | `logs/contact-management-system.log` | everything; rolled daily and at 10 MB, 14 days kept |
 | `logs/error.log` | ERROR level only |
-| `logs/audit.log` | user activity (`event=...` lines: registrations, logins, password changes, contact create / update / delete) |
+| `logs/audit.log` | user activity (`event=...` lines: registrations, logins, password changes) |
+| `logs/contact-audit.log` | contact create / update / delete events, kept separately so that many edits cannot push out account events |
 
 Application requests carry a request ID in the logs and in the `X-Request-Id` response header. The filter skips paths starting with `/actuator`, so those responses omit the header. Startup logs use `req=none`, and logs without an authenticated user use `user=anonymous`.
 The exception handler logs client errors as warnings and unexpected errors at ERROR with a stack trace. Authentication audit events use user IDs; failed logins use a masked identifier.

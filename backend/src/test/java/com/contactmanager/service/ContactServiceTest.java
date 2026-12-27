@@ -220,7 +220,7 @@ class ContactServiceTest {
     void changesAreAuditedOnlyAfterCommit() {
         when(contactRepository.findByIdAndOwnerIdForUpdate(5L, OWNER_ID))
                 .thenReturn(Optional.of(contact("Ann", "Lee")));
-        Logger audit = (Logger) LoggerFactory.getLogger("AUDIT");
+        Logger audit = (Logger) LoggerFactory.getLogger("CONTACT_AUDIT");
         ListAppender<ILoggingEvent> events = new ListAppender<>();
         events.start();
         audit.addAppender(events);

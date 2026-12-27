@@ -182,6 +182,18 @@ class ContactControllerTest {
     }
 
     @Test
+    void createRejectsPhonesLongerThanTheColumn() throws Exception {
+        ContactRequest request = new ContactRequest("Ann", "Lee", null, null,
+                List.of(new PhoneDto(PhoneLabel.WORK, "+" + "1".repeat(25))));
+
+        mockMvc.perform(post("/api/contacts").contentType(MediaType.APPLICATION_JSON).content(json(request)))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.fieldErrors['phones[0].number']")
+                        .value("Phone number must be at most 25 characters"));
+        verifyNoInteractions(contactService);
+    }
+
+    @Test
     void createRejectsEmailAddressesTheDatabaseCannotStore() throws Exception {
         ContactRequest request = new ContactRequest("Ann", "Lee", null,
                 List.of(new EmailDto(EmailLabel.WORK, "\u0639\u0644\u06cc@example.com")), null);
