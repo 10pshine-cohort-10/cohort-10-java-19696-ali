@@ -9,6 +9,8 @@
      1. Run this script, e.g.   sqlcmd -S localhost -U sa -I -b -i database/schema.sql
         (-I enables QUOTED_IDENTIFIER, -b exits on SQL errors, and omitting -P prompts for the password)
      2. Start the API with     JPA_DDL_AUTO=none
+     Flyway still runs at startup and needs permission to change the schema. If the API's login must not have it,
+     also set SPRING_FLYWAY_ENABLED=false and run the scripts in backend/src/main/resources/db/migration yourself.
    ============================================================================ */
 
 SET QUOTED_IDENTIFIER ON;
@@ -35,12 +37,37 @@ BEGIN
         email          VARCHAR(254)         NULL,
         phone          VARCHAR(20)          NULL,
         password_hash  VARCHAR(100)         NOT NULL,   -- BCrypt hash, never the password itself
+        security_key   CHAR(36)             NOT NULL,
         created_at     DATETIMEOFFSET(6)    NOT NULL CONSTRAINT df_users_created_at DEFAULT SYSDATETIMEOFFSET(),
         CONSTRAINT pk_users PRIMARY KEY (id),
         CONSTRAINT ck_users_email_or_phone CHECK (email IS NOT NULL OR phone IS NOT NULL)
     );
 
 END
+GO
+
+-- Add a per-account token binding to databases created by older versions of this project.
+IF COL_LENGTH(N'dbo.users', N'security_key') IS NULL
+BEGIN
+    ALTER TABLE dbo.users ADD security_key CHAR(36) NULL;
+END
+GO
+
+UPDATE dbo.users
+   SET security_key = CONVERT(CHAR(36), NEWID())
+ WHERE security_key IS NULL;
+GO
+
+-- Only when still nullable: SQL Server refuses to alter a column that an index already depends on.
+IF COLUMNPROPERTY(OBJECT_ID(N'dbo.users', N'U'), N'security_key', 'AllowsNull') = 1
+    ALTER TABLE dbo.users ALTER COLUMN security_key CHAR(36) NOT NULL;
+GO
+
+IF NOT EXISTS (
+    SELECT 1 FROM sys.indexes
+    WHERE object_id = OBJECT_ID(N'dbo.users') AND name = N'ux_users_security_key'
+)
+    CREATE UNIQUE INDEX ux_users_security_key ON dbo.users (security_key);
 GO
 
 -- A plain UNIQUE constraint would allow only ONE row with a NULL email (SQL Server treats NULLs as equal),

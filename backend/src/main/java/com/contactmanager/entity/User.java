@@ -10,6 +10,7 @@ import jakarta.persistence.Table;
 import org.hibernate.annotations.Check;
 import org.hibernate.annotations.Nationalized;
 import java.time.Instant;
+import java.util.UUID;
 
 /**
  * An application user. A user self-registers with an email address, a phone number, or both.
@@ -41,6 +42,9 @@ public class User {
     @Column(name = "password_hash", nullable = false, length = 100)
     private String passwordHash;
 
+    @Column(name = "security_key", nullable = false, unique = true, length = 36)
+    private String securityKey;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
 
@@ -54,6 +58,7 @@ public class User {
         this.email = email;
         this.phone = phone;
         this.passwordHash = passwordHash;
+        this.securityKey = UUID.randomUUID().toString();
     }
 
     @PrePersist
@@ -83,6 +88,10 @@ public class User {
 
     public String getPasswordHash() {
         return passwordHash;
+    }
+
+    public String getSecurityKey() {
+        return securityKey;
     }
 
     public void setPasswordHash(String passwordHash) {
