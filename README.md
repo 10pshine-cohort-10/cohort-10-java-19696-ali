@@ -2,7 +2,7 @@
 
 Keep every contact, email address and phone number in one place. People register with an email address or a phone number, sign in, and manage their own address book: add, edit, search, view and delete contacts, each with labelled email addresses and phone numbers.
 
-> **Stage 3 of 8: User authentication and authorization (API).** This repository is delivered in reviewable increments. Every stage is a complete, working snapshot that builds on the previous one; the checklist below shows what is already implemented and what comes next.
+> **Stage 4 of 8: Contact management API.** This repository is delivered in reviewable increments. Every stage is a complete, working snapshot that builds on the previous one; the checklist below shows what is already implemented and what comes next.
 
 ## Requirements checklist
 
@@ -13,7 +13,7 @@ Keep every contact, email address and phone number in one place. People register
 | 3 | JPA and SQL database schema for users, contacts and related data | Done (stage 2) |
 | 4 | Global exception handling, logged with SLF4J | Done (stage 2) |
 | 5 | Authentication and authorization: self-registration with email or phone, login, change password | Done (stage 3) |
-| 6 | Contacts API: paginated list, search / filter, create, update, delete, detail view | Planned (stage 4) |
+| 6 | Contacts API: paginated list, search / filter, create, update, delete, detail view | Done (stage 4) |
 | 7 | Unit tests with JUnit and Mockito for controllers, services and data access (every stage ships with its tests) | In progress: every stage ships with its tests |
 | 8 | React.js UI: login and registration screens, profile screen with change password and logout | Planned (stage 5) |
 | 9 | React.js UI: contact management screen (paginated list, search, create / update / delete modals, details) | Planned (stage 6) |
@@ -89,6 +89,11 @@ curl -X POST http://localhost:8080/api/auth/register -H "Content-Type: applicati
 
 # use the token
 curl http://localhost:8080/api/users/me -H "Authorization: Bearer <token>"
+
+# create and search contacts
+curl -X POST http://localhost:8080/api/contacts -H "Authorization: Bearer <token>" -H "Content-Type: application/json" \
+  -d '{"firstName":"Ann","lastName":"Lee","title":"Engineer","emails":[{"label":"WORK","address":"ann@acme.com"}],"phones":[{"label":"MOBILE","number":"+92 300 1234567"}]}'
+curl "http://localhost:8080/api/contacts?search=ann&page=0&size=10" -H "Authorization: Bearer <token>"
 ```
 
 or with PowerShell:
@@ -96,7 +101,12 @@ or with PowerShell:
 ```powershell
 $body = @{ firstName = "Ali"; lastName = "Khan"; email = "ali@example.com"; password = "Passw0rd!" } | ConvertTo-Json
 $auth = Invoke-RestMethod -Method Post -Uri http://localhost:8080/api/auth/register -ContentType "application/json" -Body $body
-Invoke-RestMethod -Uri http://localhost:8080/api/users/me -Headers @{ Authorization = "Bearer $($auth.token)" }
+$headers = @{ Authorization = "Bearer $($auth.token)" }
+Invoke-RestMethod -Uri http://localhost:8080/api/users/me -Headers $headers
+
+$contact = @{ firstName = "Ann"; lastName = "Lee"; emails = @(@{ label = "WORK"; address = "ann@acme.com" }) } | ConvertTo-Json
+Invoke-RestMethod -Method Post -Uri http://localhost:8080/api/contacts -Headers $headers -ContentType "application/json" -Body $contact
+Invoke-RestMethod -Uri "http://localhost:8080/api/contacts?search=ann" -Headers $headers
 ```
 
 ## Configuration
@@ -123,7 +133,29 @@ All endpoints are under `/api`. Everything except `/api/auth/**`, `OPTIONS` pref
 | POST | `/api/auth/login` | `{ identifier, password }` where `identifier` is the email or phone used at registration; returns the same body |
 | GET | `/api/users/me` | the signed-in user's profile |
 | PUT | `/api/users/me/password` | `{ currentPassword, newPassword }`; `204` on success |
+| GET | `/api/contacts` | paginated list. Query: `search` (first, last or full name, up to 201 characters), `page` (from 0), `size` (default 10, max 100), `sortBy` (`firstName`, `lastName`, `title`, `createdAt`), `direction` (`asc` / `desc`) |
+| POST | `/api/contacts` | create a contact; `201` |
+| GET | `/api/contacts/{id}` | one contact with all its emails and phone numbers |
+| PUT | `/api/contacts/{id}` | replace a contact, including all its emails and phone numbers |
+| DELETE | `/api/contacts/{id}` | delete a contact; `204` |
 | GET | `/actuator/health` | liveness / database health (public) |
+
+A contact:
+
+```json
+{
+  "id": 5,
+  "firstName": "Ann",
+  "lastName": "Lee",
+  "title": "Engineer",
+  "emails": [{ "label": "WORK", "address": "ann@acme.com" }],
+  "phones": [{ "label": "MOBILE", "number": "+92 300 1234567" }],
+  "createdAt": "2026-03-14T09:30:00Z",
+  "updatedAt": "2026-03-14T09:30:00Z"
+}
+```
+
+`firstName` and `lastName` are required. A contact has at most 10 emails and 10 phone numbers. Email labels: `WORK`, `PERSONAL`, `OTHER`. Phone labels: `WORK`, `HOME`, `PERSONAL`, `MOBILE`, `OTHER`. The list returns `{ content, page, size, totalElements, totalPages }`; page and size values outside the allowed range are adjusted to the nearest allowed value, and an unknown `sortBy` sorts by last name.
 
 ## Error format
 
@@ -182,7 +214,7 @@ SLF4J API with Logback (`backend/src/main/resources/logback-spring.xml`).
 | console | everything at INFO and above |
 | `logs/contact-management-system.log` | everything; rolled daily and at 10 MB, 14 days kept |
 | `logs/error.log` | ERROR level only |
-| `logs/audit.log` | user activity (`event=...` lines: registrations, logins, password changes) |
+| `logs/audit.log` | user activity (`event=...` lines: registrations, logins, password changes, contact create / update / delete) |
 
 Application requests carry a request ID in the logs and in the `X-Request-Id` response header. The filter skips paths starting with `/actuator`, so those responses omit the header. Startup logs use `req=none`, and logs without an authenticated user use `user=anonymous`.
 The exception handler logs client errors as warnings and unexpected errors at ERROR with a stack trace. Authentication audit events use user IDs; failed logins use a masked identifier.
@@ -199,6 +231,7 @@ cd backend && mvn test            # uses an in-memory H2 database: no SQL Server
 - **Persistence**: `@DataJpaTest` on H2: search (case, wildcards, owner scoping), pagination, ordering, cascade delete, unique email
 - **Errors**: global exception handler (status codes, JSON shape, no leaked details)
 - **Authentication**: `JwtService`, `AuthService`, `UserService` with Mockito; auth controllers with MockMvc; end-to-end sign-up / login / password change through the real security filter chain
+- **Contacts**: `ContactService` with Mockito, `ContactController` with MockMvc; end-to-end create / read / update / delete, pagination, search, simultaneous updates and isolation between users
 
 ## Git workflow
 
@@ -219,6 +252,7 @@ cd backend && mvn test            # uses an in-memory H2 database: no SQL Server
 - Passwords are hashed with BCrypt; the policy is 8-72 characters with at least one letter and one digit.
 - The API is stateless: it issues HMAC-signed JWTs (2 hours) that the client sends as `Authorization: Bearer`. Because no cookies are used, CSRF protection is switched off. **Set `JWT_SECRET` to a long random value in any real deployment.**
 - Login failures give the same message for an unknown account and a wrong password, and are logged with a masked identifier.
+- Every contact query is scoped to the signed-in user; another user's contact id behaves like a missing one.
 - Not included (production hardening): rate limiting / lockout, token refresh and revocation, HTTPS termination, email / phone verification and password reset.
 
 ## Project structure
@@ -232,6 +266,7 @@ contact-management-system/
       dto/                              request / response records
       entity/                           JPA entities
       exception/                        domain exceptions, global exception handler
+      mapper/                           entity to DTO conversion
       repository/                       Spring Data JPA repositories
       security/                         JWT, authentication filter, user details
       service/                          business logic

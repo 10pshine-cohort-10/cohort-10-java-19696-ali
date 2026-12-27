@@ -1,5 +1,7 @@
 package com.contactmanager.service;
 
+import static com.contactmanager.util.Transactions.runAfterCommit;
+
 import com.contactmanager.dto.AuthResponse;
 import com.contactmanager.dto.LoginRequest;
 import com.contactmanager.dto.RegisterRequest;
@@ -16,8 +18,6 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.support.TransactionSynchronization;
-import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.transaction.annotation.Transactional;
 
 /** Self-registration and login. Registering also signs the user in, so the UI can go straight into the application. */
@@ -91,18 +91,5 @@ public class AuthService {
     private AuthResponse toAuthResponse(User user) {
         return new AuthResponse(jwtService.generateToken(user), TOKEN_TYPE,
                 jwtService.getExpirationSeconds(), UserResponse.from(user));
-    }
-
-    private void runAfterCommit(Runnable action) {
-        if (TransactionSynchronizationManager.isSynchronizationActive()) {
-            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
-                @Override
-                public void afterCommit() {
-                    action.run();
-                }
-            });
-        } else {
-            action.run();
-        }
     }
 }
