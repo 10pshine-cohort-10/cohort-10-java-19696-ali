@@ -1,7 +1,7 @@
 package com.contactmanager.integration;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.awaitility.Awaitility.await;
 import static org.hamcrest.Matchers.hasSize;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -14,6 +14,7 @@ import com.contactmanager.entity.Contact;
 import com.contactmanager.entity.ContactEmail;
 import com.contactmanager.entity.EmailLabel;
 import com.contactmanager.repository.ContactRepository;
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.Callable;
@@ -21,11 +22,11 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
-import java.util.concurrent.TimeoutException;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
@@ -36,6 +37,8 @@ class ContactFlowTest extends AbstractContactIntegrationTest {
     private ContactRepository contactRepository;
     @Autowired
     private PlatformTransactionManager transactionManager;
+    @Autowired
+    private JdbcTemplate jdbcTemplate;
 
     @Test
     void contactEndpointsRequireAuthentication() throws Exception {
@@ -169,7 +172,11 @@ class ContactFlowTest extends AbstractContactIntegrationTest {
                                 .header(HttpHeaders.AUTHORIZATION, bearer(token))
                                 .contentType(MediaType.APPLICATION_JSON).content(body))
                         .andReturn().getResponse().getStatus());
-                assertThatThrownBy(() -> update.get(500, TimeUnit.MILLISECONDS)).isInstanceOf(TimeoutException.class);
+                // Same thread, so that session_id() is the session of this transaction
+                await().pollInSameThread().atMost(Duration.ofSeconds(10)).until(() -> jdbcTemplate.queryForObject("""
+                        select count(*) from information_schema.sessions
+                        where blocker_id = session_id() and lower(executing_statement) like 'select%for update%'
+                        """, Integer.class) == 1);
                 return update;
             });
 
