@@ -1,0 +1,36 @@
+import { useId, useLayoutEffect, useRef } from 'react';
+
+/**
+ * Modal dialog on the native <dialog>: the browser keeps focus inside, closes on Escape and returns focus to
+ * the control that opened it. Render it only while it is open; `busy` blocks closing during a request.
+ */
+export default function Dialog({ title, onClose, busy = false, children }) {
+  const titleId = useId();
+  const dialogRef = useRef(null);
+
+  // A layout effect cleans up before the element leaves the page, which is what lets focus return.
+  useLayoutEffect(() => {
+    const dialog = dialogRef.current;
+    dialog.showModal();
+    return () => dialog.close();
+  }, []);
+
+  return (
+    <dialog
+      ref={dialogRef}
+      className="dialog glass"
+      aria-labelledby={titleId}
+      onCancel={(event) => {
+        if (busy) event.preventDefault();
+      }}
+      onClose={() => {
+        if (!dialogRef.current?.open) onClose();
+      }}
+    >
+      <div className="sheet">
+        <h2 id={titleId}>{title}</h2>
+        {children}
+      </div>
+    </dialog>
+  );
+}
