@@ -1,6 +1,7 @@
 import { AxiosError } from 'axios';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import client, { getErrorMessage, setSessionRejectedHandler, tokenStore } from './client.js';
+import { login, register } from './auth.js';
+import client, { getErrorMessage, setSessionRejectedHandler, TOKEN_KEY, tokenStore } from './client.js';
 
 const onRejected = vi.fn();
 let adapter;
@@ -49,6 +50,31 @@ it('does not end the session for a wrong password, another error or an old token
   };
   await expect(client.get('/x')).rejects.toThrow();
   expect(onRejected).not.toHaveBeenCalled();
+});
+
+it('keeps the session in memory when the browser refuses to store it', () => {
+  const denied = () => {
+    throw new DOMException('denied', 'SecurityError');
+  };
+  const spies = ['getItem', 'setItem', 'removeItem'].map((name) =>
+    vi.spyOn(Storage.prototype, name).mockImplementation(denied),
+  );
+  expect(tokenStore.get()).toBeNull();
+  tokenStore.set('abc');
+  expect(tokenStore.get()).toBe('abc');
+  tokenStore.clear();
+  expect(tokenStore.get()).toBeNull();
+
+  spies.forEach((spy) => spy.mockRestore());
+  tokenStore.set('saved');
+  expect(localStorage.getItem(TOKEN_KEY)).toBe('saved');
+});
+
+it('sends phone numbers with plain spaces', async () => {
+  client.defaults.adapter = async (config) => ({ status: 200, data: JSON.parse(config.data), config, headers: {} });
+  expect((await register({ phone: '+92\u00a0300\u00a01234567' })).phone).toBe('+92 300 1234567');
+  expect((await register({ email: 'a@example.com' })).phone).toBeUndefined();
+  expect((await login('0300\u00a01234567', 'x')).identifier).toBe('0300 1234567');
 });
 
 it('turns errors into sentences', () => {

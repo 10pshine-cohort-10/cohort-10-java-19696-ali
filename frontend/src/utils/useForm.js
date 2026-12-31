@@ -66,6 +66,8 @@ export default function useForm({ initialValues, validate, onSubmit, serverField
     name,
     value: values[name],
     error: errors[name],
+    // The answer from the API is about the values that were sent, so they stay as they are until it arrives.
+    readOnly: submitting,
     onChange: (event) => {
       const { value } = event.target;
       setValues((current) => ({ ...current, [name]: value }));

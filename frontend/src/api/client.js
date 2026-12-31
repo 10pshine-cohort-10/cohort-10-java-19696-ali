@@ -2,11 +2,34 @@ import axios from 'axios';
 
 export const TOKEN_KEY = 'contactbook.token';
 
-/** The JWT is kept in localStorage, so a page refresh does not sign the user out. */
+// Set only when the browser refuses to save or remove the token (storage blocked or full). It then replaces
+// the stored value in this tab, until the next refresh.
+let unsaved;
+
+const write = (token, save) => {
+  try {
+    save();
+    unsaved = undefined;
+  } catch {
+    unsaved = { token };
+  }
+};
+
+/**
+ * The JWT is kept in localStorage, so a page refresh does not sign the user out. Without usable storage the
+ * session still works, but only in this tab and until it is refreshed.
+ */
 export const tokenStore = {
-  get: () => localStorage.getItem(TOKEN_KEY),
-  set: (token) => localStorage.setItem(TOKEN_KEY, token),
-  clear: () => localStorage.removeItem(TOKEN_KEY),
+  get: () => {
+    if (unsaved) return unsaved.token;
+    try {
+      return localStorage.getItem(TOKEN_KEY);
+    } catch {
+      return null;
+    }
+  },
+  set: (token) => write(token, () => localStorage.setItem(TOKEN_KEY, token)),
+  clear: () => write(null, () => localStorage.removeItem(TOKEN_KEY)),
 };
 
 const bearer = (token) => (token ? `Bearer ${token}` : undefined);

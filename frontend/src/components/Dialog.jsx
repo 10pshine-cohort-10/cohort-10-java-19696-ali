@@ -20,11 +20,16 @@ export default function Dialog({ title, onClose, busy = false, children }) {
       ref={dialogRef}
       className="dialog glass"
       aria-labelledby={titleId}
+      closedby={busy ? 'none' : undefined}
       onCancel={(event) => {
         if (busy) event.preventDefault();
       }}
       onClose={() => {
-        if (!dialogRef.current?.open) onClose();
+        const dialog = dialogRef.current;
+        if (!dialog || dialog.open) return;
+        // Browsers without `closedby` let a second Escape through.
+        if (busy) dialog.showModal();
+        else onClose();
       }}
     >
       <div className="sheet">

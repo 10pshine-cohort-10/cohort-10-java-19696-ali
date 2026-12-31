@@ -1,4 +1,4 @@
-import { createContext, use, useCallback, useEffect, useMemo, useState } from 'react';
+import { createContext, use, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import * as authApi from '../api/auth.js';
 import { setSessionRejectedHandler, TOKEN_KEY, tokenStore } from '../api/client.js';
 import * as usersApi from '../api/users.js';
@@ -15,8 +15,11 @@ const SIGNED_OUT = { status: 'signedOut', user: null };
  */
 export function AuthProvider({ children }) {
   const [session, setSession] = useState(() => (tokenStore.get() ? LOADING : SIGNED_OUT));
+  const latestLoad = useRef(0);
 
   const loadSession = useCallback(async () => {
+    latestLoad.current += 1;
+    const load = latestLoad.current;
     const token = tokenStore.get();
     if (!token) {
       setSession(SIGNED_OUT);
@@ -29,8 +32,9 @@ export function AuthProvider({ children }) {
     } catch {
       next = { status: 'unavailable', user: null };
     }
-    // Skip the answer if the session changed meanwhile; a rejected token has already been cleared.
-    if (tokenStore.get() === token) setSession(next);
+    // Skip the answer if a newer check started or the session changed meanwhile; a rejected token has already
+    // been cleared.
+    if (load === latestLoad.current && tokenStore.get() === token) setSession(next);
   }, []);
 
   useEffect(() => {
@@ -45,6 +49,7 @@ export function AuthProvider({ children }) {
     window.addEventListener('storage', onStorage);
     if (tokenStore.get()) loadSession();
     return () => {
+      latestLoad.current += 1;
       window.removeEventListener('storage', onStorage);
       setSessionRejectedHandler(() => {});
     };

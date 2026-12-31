@@ -260,8 +260,8 @@ Change the folder with `LOG_DIR` and the level with `APP_LOG_LEVEL`.
 ## Tests
 
 ```bash
-cd backend && mvn test            # uses an in-memory H2 database: no SQL Server needed
-cd frontend && npm test           # needs no running backend
+mvn -f backend/pom.xml test       # uses an in-memory H2 database: no SQL Server needed
+npm --prefix frontend test        # needs no running backend
 ```
 
 - **Context**: the whole Spring context starts (smoke test)
@@ -290,7 +290,7 @@ cd frontend && npm test           # needs no running backend
 - Passwords are hashed with BCrypt; the policy is 8-72 characters with at least one letter and one digit.
 - The API is stateless: it issues HMAC-signed JWTs (2 hours) that the client sends as `Authorization: Bearer`. Because no cookies are used, CSRF protection is switched off. **Set `JWT_SECRET` to a long random value in any real deployment.**
 - Login failures give the same message for an unknown account and a wrong password, and are logged with a masked identifier.
-- The React app keeps the JWT in `localStorage` so that a refresh does not sign the user out. Scripts on the page could read it there, so the app renders no user-supplied HTML and loads no third-party scripts.
+- The React app keeps the JWT in `localStorage` so that a refresh does not sign the user out. If the browser blocks storage or it is full, the session lives in memory instead: it ends with a refresh and is not shared with other tabs. Scripts on the page could read it there, so the app renders no user-supplied HTML and loads no third-party scripts.
 - Every contact query is scoped to the signed-in user; another user's contact id behaves like a missing one.
 - Not included (production hardening): rate limiting / lockout, token refresh and revocation, HTTPS termination, email / phone verification and password reset.
 

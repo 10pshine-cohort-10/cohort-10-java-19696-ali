@@ -62,6 +62,16 @@ describe('session', () => {
     expect(localStorage.getItem(TOKEN_KEY)).toBe('token');
   });
 
+  it('ignores the answer of an older check', async () => {
+    let failFirst;
+    usersApi.getProfile.mockReturnValueOnce(new Promise((_, reject) => (failFirst = reject)));
+    open('/profile', { signedIn: true });
+    act(() => window.dispatchEvent(new StorageEvent('storage', { key: TOKEN_KEY })));
+    await profile();
+    await act(async () => failFirst(new Error('Network Error')));
+    expect(screen.getByRole('heading', { name: 'Ali Khan' })).toBeInTheDocument();
+  });
+
   it('follows a logout in another tab', async () => {
     open('/profile', { signedIn: true });
     await profile();
@@ -239,6 +249,27 @@ describe('change password', () => {
     await submit(user, dialog, 'OldPassw0rd', 'NewPassw0rd', 'Other1234');
     expect(dialog.getByLabelText('Confirm new password')).toHaveAccessibleDescription('The passwords do not match');
     expect(usersApi.changePassword).not.toHaveBeenCalled();
+  });
+
+  it('stays open and keeps the values while the request runs', async () => {
+    let fail;
+    usersApi.changePassword.mockReturnValue(new Promise((_, reject) => (fail = reject)));
+    const { user, dialog } = await openDialog();
+    await submit(user, dialog);
+    await user.type(dialog.getByLabelText('Current password'), 'edited');
+    expect(dialog.getByLabelText('Current password')).toHaveValue('OldPassw0rd');
+
+    const element = screen.getByRole('dialog');
+    expect(element).toHaveAttribute('closedby', 'none');
+    act(() => {
+      element.close();
+      element.dispatchEvent(new Event('close'));
+    });
+    expect(screen.getByRole('dialog')).toHaveAttribute('open');
+
+    await act(async () => fail(apiError(400, { message: 'Current password is incorrect' })));
+    expect(dialog.getByLabelText('Current password')).toHaveAccessibleDescription('Current password is incorrect');
+    expect(element).not.toHaveAttribute('closedby');
   });
 
   it('shows a wrong current password at its field', async () => {
