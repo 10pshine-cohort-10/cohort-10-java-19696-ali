@@ -2,7 +2,7 @@
 
 Keep every contact, email address and phone number in one place. People register with an email address or a phone number, sign in, and manage their own address book: add, edit, search, view and delete contacts, each with labelled email addresses and phone numbers.
 
-> **Stage 4 of 8: Contact management API.** This repository is delivered in reviewable increments. Every stage is a complete, working snapshot that builds on the previous one; the checklist below shows what is already implemented and what comes next.
+> **Stage 5 of 8: React app with sign-in, registration and profile.** This repository is delivered in reviewable increments. Every stage is a complete, working snapshot that builds on the previous one; the checklist below shows what is already implemented and what comes next.
 
 ## Requirements checklist
 
@@ -15,7 +15,7 @@ Keep every contact, email address and phone number in one place. People register
 | 5 | Authentication and authorization: self-registration with email or phone, login, change password | Done (stage 3) |
 | 6 | Contacts API: paginated list, search / filter, create, update, delete, detail view | Done (stage 4) |
 | 7 | Unit tests with JUnit and Mockito for controllers, services and data access (every stage ships with its tests) | In progress: every stage ships with its tests |
-| 8 | React.js UI: login and registration screens, profile screen with change password and logout | Planned (stage 5) |
+| 8 | React.js UI: login and registration screens, profile screen with change password and logout | Done (stage 5) |
 | 9 | React.js UI: contact management screen (paginated list, search, create / update / delete modals, details) | Planned (stage 6) |
 | 10 | Optional: export contacts to a file and import them from a file | Planned (stage 7) |
 | 11 | SonarQube integration with rules for Java and JavaScript | Planned (stage 8) |
@@ -28,8 +28,9 @@ Keep every contact, email address and phone number in one place. People register
 | Backend | Java 17, Spring Boot 3.5, Spring MVC (REST), Bean Validation |
 | Persistence | Spring Data JPA, Hibernate, SQL Server 2022 (H2 in memory for tests) |
 | Security | Spring Security (stateless), JWT (jjwt), BCrypt |
+| Frontend | React 19, React Router, Axios, Vite |
 | Logging | SLF4J with Logback: console, rolling files and an audit log |
-| Testing | JUnit 5, Mockito, Spring Boot Test / MockMvc, AssertJ |
+| Testing | JUnit 5, Mockito, Spring Boot Test / MockMvc, AssertJ; Vitest and Testing Library for the React app |
 | Tooling | Maven, npm, Docker Compose, Git |
 
 ## Getting started
@@ -37,6 +38,7 @@ Keep every contact, email address and phone number in one place. People register
 ### Prerequisites
 
 - JDK 17 or 21 and Maven 3.9+ (newer JDKs may not yet be supported by the test tooling)
+- Node.js 24 LTS from 24.15, or 22 from 22.22.2, for the React app
 - Docker Desktop, for SQL Server (or your own SQL Server instance)
 
 ### 1. Database
@@ -109,6 +111,18 @@ Invoke-RestMethod -Method Post -Uri http://localhost:8080/api/contacts -Headers 
 Invoke-RestMethod -Uri "http://localhost:8080/api/contacts?search=ann" -Headers $headers
 ```
 
+### 3. Frontend
+
+In a second terminal, while the backend runs:
+
+```bash
+cd frontend
+npm install
+npm run dev
+```
+
+Open <http://localhost:5173> and create an account. The dev server passes `/api` on to `http://localhost:8080`, so no CORS setup is needed. `npm run build` writes the production files to `frontend/dist`, and `npm run preview` serves them locally the same way.
+
 ## Configuration
 
 Backend settings live in `backend/src/main/resources/application.yml`; each one can be overridden with an environment variable.
@@ -122,6 +136,27 @@ Backend settings live in `backend/src/main/resources/application.yml`; each one 
 | `SERVER_PORT` | `8080` | HTTP port of the API |
 | `JWT_SECRET` | required; no default | unique HMAC secret for signing tokens, **at least 32 characters** |
 | `CORS_ALLOWED_ORIGINS` | `http://localhost:5173,http://localhost:3000` | browser origins allowed to call the API |
+
+The React app needs no configuration for local use. To change it, copy `frontend/.env.example` to `frontend/.env`:
+
+| Variable | Default | Purpose |
+|---|---|---|
+| `VITE_PROXY_TARGET` | `http://localhost:8080` | where the dev server sends `/api` requests |
+| `VITE_API_BASE_URL` | `/api` | API address in a production build served from another origin; add that origin to `CORS_ALLOWED_ORIGINS` |
+
+## Screens
+
+| Path | Screen |
+|---|---|
+| `/login` | sign in with an email address or phone number |
+| `/register` | create an account; the user is signed in right away |
+| `/profile` | account details, change password (dialog) and log out |
+
+- Signed-out visitors are sent to `/login`; signed-in users skip the login and registration screens. After signing in the app opens the profile until the contact screen arrives in stage 6.
+- Forms check their fields before sending. Errors from the API appear next to the field they belong to, or above the form.
+- The session ends when the API rejects the token, and the login screen says so. If the API cannot be reached, the user stays signed in and can try again. Signing out in one tab signs out the others.
+- Every person gets a geometric portrait that is calculated from their name in the browser (`frontend/src/utils/portrait.js`). Nothing is stored or sent.
+- The design uses glass panels over flat colour, an 8px spacing grid and four font sizes; the values are at the top of `frontend/src/styles/base.css`.
 
 ## API
 
@@ -225,7 +260,8 @@ Change the folder with `LOG_DIR` and the level with `APP_LOG_LEVEL`.
 ## Tests
 
 ```bash
-cd backend && mvn test            # uses an in-memory H2 database: no SQL Server needed
+mvn -f backend/pom.xml test       # uses an in-memory H2 database: no SQL Server needed
+npm --prefix frontend test        # needs no running backend
 ```
 
 - **Context**: the whole Spring context starts (smoke test)
@@ -233,6 +269,7 @@ cd backend && mvn test            # uses an in-memory H2 database: no SQL Server
 - **Errors**: global exception handler (status codes, JSON shape, no leaked details)
 - **Authentication**: `JwtService`, `AuthService`, `UserService` with Mockito; auth controllers with MockMvc; end-to-end sign-up / login / password change through the real security filter chain
 - **Contacts**: `ContactService` with Mockito, `ContactController` with MockMvc; end-to-end create / read / update / delete, pagination, search, simultaneous updates and isolation between users
+- **React app**: validation rules, API client and session handling, and every screen through its routes with the API mocked
 
 ## Git workflow
 
@@ -253,6 +290,7 @@ cd backend && mvn test            # uses an in-memory H2 database: no SQL Server
 - Passwords are hashed with BCrypt; the policy is 8-72 characters with at least one letter and one digit.
 - The API is stateless: it issues HMAC-signed JWTs (2 hours) that the client sends as `Authorization: Bearer`. Because no cookies are used, CSRF protection is switched off. **Set `JWT_SECRET` to a long random value in any real deployment.**
 - Login failures give the same message for an unknown account and a wrong password, and are logged with a masked identifier.
+- The React app keeps the JWT in `localStorage` so that a refresh does not sign the user out. If the browser blocks storage or it is full, the session lives in memory instead: it ends with a refresh and is not shared with other tabs. Scripts on the page could read it there, so the app renders no user-supplied HTML and loads no third-party scripts.
 - Every contact query is scoped to the signed-in user; another user's contact id behaves like a missing one.
 - Not included (production hardening): rate limiting / lockout, token refresh and revocation, HTTPS termination, email / phone verification and password reset.
 
@@ -274,6 +312,13 @@ contact-management-system/
       util/                             helpers
     src/main/resources/                 application.yml, logback-spring.xml
     src/test/java/com/contactmanager/   unit, slice and end-to-end tests (H2 in memory)
+  frontend/                             React app (Vite)
+    src/api/                            API client, one file per resource
+    src/components/                     shared components
+    src/context/                        session
+    src/pages/                          screens
+    src/styles/                         design values, components, screens
+    src/utils/                          forms, validation, formatting, portraits
   database/                             SQL Server scripts
   docker-compose.yml                    SQL Server
   .github/pull_request_template.md      pull-request checklist
@@ -283,5 +328,6 @@ contact-management-system/
 
 - **`Login failed for user 'sa'`**: SQL Server keeps the password it was first started with, so make sure `DB_PASSWORD` matches that original password. `docker compose down` stops the containers without deleting the database volume. Do not use `docker compose down -v` to reset credentials unless you have a verified backup and intentionally accept deleting all data in that volume.
 - **`Cannot open database "contactsdb"`**: run `docker compose up -d` (the `db-init` container creates it) or `database/init-database.sql`.
-- **A port is already in use** (1433, 8080): stop the other process or change the port (`SERVER_PORT` for the API).
+- **A port is already in use** (1433, 8080, 5173): stop the other process or change the port (`SERVER_PORT` for the API, then set `VITE_PROXY_TARGET` to match).
+- **The React app says the server is not responding**: check that the backend runs and that <http://localhost:8080/actuator/health> answers `UP`.
 - **Mockito / Byte Buddy errors on very new JDKs**: build with JDK 17 or 21.

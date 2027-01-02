@@ -1,0 +1,394 @@
+/* Contact Book: glass panels stacked over flat, saturated colour and geometric portraits.
+
+   Spacing   every size and gap is a multiple of 8px (0.5rem)
+   Type      four sizes: 14px small, 16px body, 24px section title, 40px page title
+   Colour    cobalt means action or focus; the other colours belong to the portraits (utils/portrait.js) */
+:root {
+  --text-small: 0.875rem;
+  --text-body: 1rem;
+  --text-title: 1.5rem;
+  --text-display: 2.5rem;
+
+  --ink: #16181d;
+  --ink-muted: #4d5362;
+  --line: rgb(22 24 29 / 14%);
+  --line-strong: #757b8f;
+  --cobalt: #2340e8;
+  --cobalt-strong: #1529b0;
+  --sun: #ffc62e;
+  --mint-soft: #c9f3e0;
+  --danger: #b01f09;
+  --danger-soft: #ffe1d9;
+
+  --glass: rgb(255 255 255 / 56%);
+  --glass-strong: rgb(255 255 255 / 76%);
+  --glass-edge: rgb(255 255 255 / 80%);
+  --glass-shadow: 0 24px 64px -16px rgb(22 24 29 / 40%);
+
+  --font: 'Figtree Variable', system-ui, 'Segoe UI', Roboto, Arial, sans-serif;
+  --font-display: 'Gabarito Variable', var(--font);
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  scrollbar-color: var(--line-strong) transparent;
+}
+
+html:has(dialog[open]) {
+  overflow: hidden;
+  scrollbar-gutter: stable;
+}
+
+body {
+  margin: 0;
+  background: #fff;
+  color: var(--ink);
+  caret-color: var(--cobalt);
+  font: 400 var(--text-body) / 1.5rem var(--font);
+}
+
+::selection {
+  background: var(--sun);
+  color: var(--ink);
+}
+
+h1,
+h2,
+p,
+dl,
+dd {
+  margin: 0;
+}
+
+h1,
+h2 {
+  font-family: var(--font-display);
+  text-wrap: balance;
+}
+
+h1 {
+  font-size: var(--text-display);
+  font-weight: 800;
+  line-height: 3rem;
+  letter-spacing: -0.025em;
+}
+
+h2 {
+  font-size: var(--text-title);
+  font-weight: 700;
+  line-height: 2rem;
+  letter-spacing: -0.015em;
+}
+
+a {
+  color: var(--cobalt);
+  font-weight: 600;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 0.2em;
+}
+
+a:hover {
+  color: var(--cobalt-strong);
+}
+
+:focus-visible {
+  outline: 3px solid var(--cobalt);
+  outline-offset: 2px;
+}
+
+.muted {
+  color: var(--ink-muted);
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* ---------- glass: a clear tray that lets the colour through, with a frosted sheet for reading on it ---------- */
+.glass {
+  padding: 0.5rem;
+  border: 1px solid var(--glass-edge);
+  border-radius: 2rem;
+  background: var(--glass);
+  box-shadow: var(--glass-shadow);
+  backdrop-filter: blur(16px) saturate(1.8);
+}
+
+.sheet {
+  padding: 2rem;
+  border-radius: 1.5rem;
+  background: var(--glass-strong);
+  box-shadow: 0 8px 24px -8px rgb(22 24 29 / 24%);
+}
+
+.tray-bar {
+  display: flex;
+  align-items: center;
+  min-height: 3rem;
+  padding: 0 1rem 0.5rem;
+}
+
+@media (max-width: 30rem) {
+  .sheet {
+    padding: 1.5rem;
+  }
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  :root {
+    --glass: #eef0f8;
+    --glass-strong: #fff;
+  }
+}
+
+/* ---------- portraits ---------- */
+.portrait {
+  display: block;
+  width: 100%;
+  aspect-ratio: 1;
+}
+
+.portrait-eyes {
+  transform-box: fill-box;
+  transform-origin: center;
+  transition: transform 0.25s var(--ease-out);
+}
+
+/* Nobody looks while a hidden password is being typed. */
+:root:has(input[type='password']:focus) .portrait-eyes,
+.is-asleep .portrait-eyes {
+  transform: scaleY(0.14);
+}
+
+/* ---------- buttons ---------- */
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  min-height: 3rem;
+  padding: 0.5rem 1.5rem;
+  border: 0;
+  border-radius: 1rem;
+  background: rgb(22 24 29 / 8%);
+  color: var(--ink);
+  font: 600 var(--text-body) / 1.5rem var(--font);
+  cursor: pointer;
+  transition:
+    background-color 0.15s ease-out,
+    transform 0.15s var(--ease-out);
+}
+
+.button:hover {
+  background: rgb(22 24 29 / 16%);
+}
+
+.button:active {
+  transform: scale(0.98);
+}
+
+.button-primary {
+  background: var(--cobalt);
+  color: #fff;
+}
+
+.button-primary:hover {
+  background: var(--cobalt-strong);
+}
+
+.button:disabled,
+.button[aria-disabled='true'] {
+  cursor: progress;
+  opacity: 0.7;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.actions-end {
+  justify-content: flex-end;
+}
+
+/* ---------- forms ---------- */
+form {
+  display: grid;
+  gap: 1rem;
+}
+
+.field {
+  display: grid;
+  align-content: start;
+  gap: 0.5rem;
+  min-width: 0;
+}
+
+.field label,
+.field-hint,
+.field-error {
+  font-size: var(--text-small);
+}
+
+.field label {
+  font-weight: 600;
+}
+
+.field-control {
+  position: relative;
+}
+
+.field input {
+  width: 100%;
+  height: 3rem;
+  padding: 0 1rem;
+  border: 1px solid var(--line-strong);
+  border-radius: 1rem;
+  background: #fff;
+  color: inherit;
+  font: inherit;
+  transition: border-color 0.15s ease-out;
+}
+
+.field input:hover {
+  border-color: var(--ink);
+}
+
+.field input:focus {
+  border-color: var(--cobalt);
+  outline: 2px solid var(--cobalt);
+  outline-offset: 0;
+}
+
+.field input[aria-invalid] {
+  border-color: var(--danger);
+}
+
+.field input[aria-invalid]:focus {
+  outline-color: var(--danger);
+}
+
+.field input:not(:last-child) {
+  padding-right: 3rem;
+}
+
+/* The field has its own show / hide button. */
+.field input::-ms-reveal {
+  display: none;
+}
+
+.field-toggle {
+  position: absolute;
+  inset: 0 0 0 auto;
+  display: grid;
+  place-items: center;
+  width: 3rem;
+  padding: 0;
+  border: 0;
+  border-radius: 1rem;
+  background: none;
+  color: var(--ink-muted);
+  cursor: pointer;
+}
+
+.field-toggle:hover {
+  color: var(--cobalt);
+}
+
+.field-toggle:focus-visible {
+  outline-offset: -3px;
+}
+
+.field-hint {
+  color: var(--ink-muted);
+}
+
+.field-error {
+  color: var(--danger);
+  font-weight: 600;
+}
+
+.field-pair {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr));
+  gap: 1rem;
+}
+
+form > .button,
+form > .actions {
+  margin-top: 0.5rem;
+}
+
+/* ---------- messages ---------- */
+.message {
+  padding: 1rem;
+  border-radius: 1rem;
+  background: var(--mint-soft);
+  font-weight: 600;
+}
+
+.message-error {
+  background: var(--danger-soft);
+  color: var(--danger);
+}
+
+/* ---------- dialog ---------- */
+.dialog {
+  width: min(29rem, calc(100vw - 2rem));
+  color: inherit;
+}
+
+.dialog::backdrop {
+  background: rgb(22 24 29 / 32%);
+  backdrop-filter: blur(8px);
+}
+
+.dialog h2 {
+  margin-bottom: 1.5rem;
+}
+
+/* ---------- motion ---------- */
+.spin {
+  animation: spin 0.9s linear infinite;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(1turn);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .dialog[open] {
+    animation: dialog-in 0.24s var(--ease-out);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .spin {
+    animation-duration: 3s;
+  }
+
+  .portrait-eyes {
+    transition: none;
+  }
+}
+
+@keyframes dialog-in {
+  from {
+    opacity: 0;
+    transform: translateY(16px);
+  }
+}
