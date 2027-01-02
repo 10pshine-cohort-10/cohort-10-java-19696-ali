@@ -39,13 +39,13 @@ export default function LoginPage() {
           </p>
         )}
         <TextField
-          {...field('identifier')}
+          {...field('identifier')} aria-required
           label="Email address or phone number"
           autoComplete="username"
           autoCapitalize="none"
           spellCheck={false}
         />
-        <PasswordField {...field('password')} label="Password" autoComplete="current-password" />
+        <PasswordField {...field('password')} aria-required label="Password" autoComplete="current-password" />
         <Button type="submit" variant="primary" loading={submitting}>
           Sign in
         </Button>

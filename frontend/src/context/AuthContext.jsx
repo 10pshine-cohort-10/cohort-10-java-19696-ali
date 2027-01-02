@@ -16,6 +16,7 @@ const SIGNED_OUT = { status: 'signedOut', user: null };
 export function AuthProvider({ children }) {
   const [session, setSession] = useState(() => (tokenStore.get() ? LOADING : SIGNED_OUT));
   const latestLoad = useRef(0);
+  const latestSignIn = useRef(0);
 
   const loadSession = useCallback(async () => {
     latestLoad.current += 1;
@@ -44,7 +45,9 @@ export function AuthProvider({ children }) {
     });
     // Another tab signed in or out: follow it, so this tab never shows one user while acting as another.
     const onStorage = (event) => {
-      if (event.key === TOKEN_KEY || event.key === null) loadSession();
+      if (event.key !== TOKEN_KEY && event.key !== null) return;
+      if (tokenStore.get()) latestSignIn.current += 1;
+      loadSession();
     };
     window.addEventListener('storage', onStorage);
     if (tokenStore.get()) loadSession();
@@ -56,15 +59,21 @@ export function AuthProvider({ children }) {
   }, [loadSession]);
 
   const value = useMemo(() => {
-    const start = ({ token, user }) => {
+    // Only the latest sign-in or registration may start a session, even if an earlier one answers later.
+    const signIn = async (request) => {
+      latestSignIn.current += 1;
+      const attempt = latestSignIn.current;
+      const { token, user } = await request;
+      if (attempt !== latestSignIn.current) return;
       tokenStore.set(token);
       setSession({ status: 'signedIn', user });
     };
     return {
       ...session,
-      login: async (identifier, password) => start(await authApi.login(identifier, password)),
-      register: async (details) => start(await authApi.register(details)),
+      login: (identifier, password) => signIn(authApi.login(identifier, password)),
+      register: (details) => signIn(authApi.register(details)),
       logout: () => {
+        latestSignIn.current += 1;
         tokenStore.clear();
         setSession(SIGNED_OUT);
       },

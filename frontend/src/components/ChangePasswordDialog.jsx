@@ -32,14 +32,14 @@ export default function ChangePasswordDialog({ username, onClose, onChanged }) {
           </p>
         )}
         <input type="text" name="username" autoComplete="username" value={username} readOnly hidden />
-        <PasswordField {...field('currentPassword')} label="Current password" autoComplete="current-password" />
+        <PasswordField {...field('currentPassword')} aria-required label="Current password" autoComplete="current-password" />
         <PasswordField
-          {...field('newPassword')}
+          {...field('newPassword')} aria-required
           label="New password"
           autoComplete="new-password"
           hint={PASSWORD_RULE}
         />
-        <PasswordField {...field('confirmPassword')} label="Confirm new password" autoComplete="new-password" />
+        <PasswordField {...field('confirmPassword')} aria-required label="Confirm new password" autoComplete="new-password" />
         <div className="actions actions-end">
           <Button onClick={onClose} disabled={submitting}>
             Cancel

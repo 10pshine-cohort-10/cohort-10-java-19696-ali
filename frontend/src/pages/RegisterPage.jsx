@@ -45,8 +45,8 @@ export default function RegisterPage() {
           </p>
         )}
         <div className="field-pair">
-          <TextField {...field('firstName')} label="First name" autoComplete="given-name" dir="auto" />
-          <TextField {...field('lastName')} label="Last name" autoComplete="family-name" dir="auto" />
+          <TextField {...field('firstName')} aria-required label="First name" autoComplete="given-name" dir="auto" />
+          <TextField {...field('lastName')} aria-required label="Last name" autoComplete="family-name" dir="auto" />
         </div>
         <TextField
           {...field('email')}
@@ -56,8 +56,8 @@ export default function RegisterPage() {
           hint="Give an email address, a phone number, or both. You can sign in with either."
         />
         <TextField {...field('phone')} label="Phone number" type="tel" autoComplete="tel" />
-        <PasswordField {...field('password')} label="Password" autoComplete="new-password" hint={PASSWORD_RULE} />
-        <PasswordField {...field('confirmPassword')} label="Confirm password" autoComplete="new-password" />
+        <PasswordField {...field('password')} aria-required label="Password" autoComplete="new-password" hint={PASSWORD_RULE} />
+        <PasswordField {...field('confirmPassword')} aria-required label="Confirm password" autoComplete="new-password" />
         <Button type="submit" variant="primary" loading={submitting}>
           Create account
         </Button>

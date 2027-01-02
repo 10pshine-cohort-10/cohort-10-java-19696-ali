@@ -38,7 +38,7 @@ Keep every contact, email address and phone number in one place. People register
 ### Prerequisites
 
 - JDK 17 or 21 and Maven 3.9+ (newer JDKs may not yet be supported by the test tooling)
-- Node.js 24 LTS (or 22.22.2+), for the React app
+- Node.js 24 LTS from 24.15, or 22 from 22.22.2, for the React app
 - Docker Desktop, for SQL Server (or your own SQL Server instance)
 
 ### 1. Database

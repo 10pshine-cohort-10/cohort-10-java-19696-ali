@@ -125,6 +125,26 @@ describe('sign in', () => {
     expect(authApi.login).toHaveBeenCalledTimes(1);
   });
 
+  it('keeps the newest sign-in when an older one answers later', async () => {
+    let answerFirst;
+    authApi.login.mockReturnValue(new Promise((resolve) => (answerFirst = resolve)));
+    authApi.register.mockResolvedValue({ token: 'second', user: { ...ALI, firstName: 'Sara' } });
+    const user = open('/login');
+    await user.type(field('Email address or phone number'), 'ali@example.com');
+    await user.type(field('Password'), 'Passw0rd!{Enter}');
+    await user.click(screen.getByRole('link', { name: 'Create an account' }));
+    await user.type(await screen.findByLabelText('First name'), 'Sara');
+    await user.type(field('Last name'), 'Khan');
+    await user.type(field('Email address'), 'sara@example.com');
+    await user.type(field('Password'), 'Passw0rd!');
+    await user.type(field('Confirm password'), 'Passw0rd!{Enter}');
+    await screen.findByRole('heading', { name: 'Sara Khan' });
+
+    await act(async () => answerFirst({ token: 'first', user: ALI }));
+    expect(screen.getByRole('heading', { name: 'Sara Khan' })).toBeInTheDocument();
+    expect(localStorage.getItem(TOKEN_KEY)).toBe('second');
+  });
+
   it('can show and hide the password', async () => {
     const user = open('/login');
     await user.click(button('Show password'));
@@ -167,6 +187,13 @@ describe('registration', () => {
       phone: '+92 300 1234567',
       password: 'Passw0rd!',
     });
+  });
+
+  it('tells screen readers which fields are required', () => {
+    open('/register');
+    Object.keys(required).forEach((label) => expect(field(label)).toBeRequired());
+    expect(field('Email address')).not.toBeRequired();
+    expect(field('Phone number')).not.toBeRequired();
   });
 
   it('needs an email address or a phone number', async () => {
